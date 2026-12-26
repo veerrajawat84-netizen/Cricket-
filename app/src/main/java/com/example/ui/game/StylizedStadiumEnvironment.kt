@@ -52,20 +52,20 @@ internal fun DrawScope.drawStylizedStadiumEnvironment(
     val bgParallax = panOffsetPx * 0.28f
     val midParallax = panOffsetPx * 0.52f
 
-    // 1. SKY DOME GRADIENT
+    // 1. SKY DOME GRADIENT (rich twilight royal-indigo with warm amber dusk band like the video)
     val skyColors = if (isNight) {
         listOf(
-            Color(0xFF0A1226),
-            Color(0xFF142244),
-            Color(0xFF213158),
-            Color(0xFF3A3550)
+            Color(0xFF060E22),
+            Color(0xFF10224C),
+            Color(0xFF1D3568),
+            Color(0xFF473759)
         )
     } else {
         listOf(
-            Color(0xFF1B5DA8),
-            Color(0xFF4791D6),
-            Color(0xFF8CC5EC),
-            Color(0xFFE7EFF4)
+            Color(0xFF1858A8),
+            Color(0xFF3E8EDA),
+            Color(0xFF83C2F0),
+            Color(0xFFEAF2F7)
         )
     }
     drawRect(
@@ -78,16 +78,16 @@ internal fun DrawScope.drawStylizedStadiumEnvironment(
         size = Size(w, maxOf(horizonY + 24f, 0f))
     )
 
-    // Subtle twilight glow band right above the stands
+    // Warm sunset-twilight horizon glow right above the packed stands
     if (isNight) {
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color.Transparent, Color(0xFFFF8F4A).copy(alpha = 0.20f)),
-                startY = (horizonY - h * 0.22f).coerceAtLeast(0f),
+                colors = listOf(Color.Transparent, Color(0xFFFF7A3D).copy(alpha = 0.28f)),
+                startY = (horizonY - h * 0.25f).coerceAtLeast(0f),
                 endY = horizonY
             ),
-            topLeft = Offset(0f, (horizonY - h * 0.22f).coerceAtLeast(0f)),
-            size = Size(w, h * 0.22f)
+            topLeft = Offset(0f, (horizonY - h * 0.25f).coerceAtLeast(0f)),
+            size = Size(w, h * 0.25f)
         )
     }
 
@@ -197,29 +197,30 @@ internal fun DrawScope.drawStylizedStadiumEnvironment(
                 drawCircle(
                     brush = Brush.radialGradient(
                         listOf(
-                            Color(0xFFFFFFFF).copy(alpha = 0.58f * pulse),
-                            Color(0xFFFFF2C2).copy(alpha = 0.24f * pulse),
+                            Color(0xFFFFFFFF).copy(alpha = 0.72f * pulse),
+                            Color(0xFFFFF4C2).copy(alpha = 0.30f * pulse),
+                            Color(0xFF9AC5FF).copy(alpha = 0.12f * pulse),
                             Color.Transparent
                         ),
                         center = Offset(lx, bankY + bankH * 0.5f),
-                        radius = w * 0.24f
+                        radius = w * 0.29f
                     ),
-                    radius = w * 0.24f,
+                    radius = w * 0.29f,
                     center = Offset(lx, bankY + bankH * 0.5f)
                 )
                 if (graphics.showLightCones) {
                     val beamPath = Path().apply {
-                        moveTo(lx - 22f, bankY + bankH)
-                        lineTo(lx + 22f, bankY + bankH)
-                        lineTo(if (tIdx == 0) w * 0.58f else w * 0.96f, horizonY + h * 0.34f)
-                        lineTo(if (tIdx == 0) w * 0.02f else w * 0.44f, horizonY + h * 0.34f)
+                        moveTo(lx - 24f, bankY + bankH)
+                        lineTo(lx + 24f, bankY + bankH)
+                        lineTo(if (tIdx == 0) w * 0.62f else w * 0.98f, horizonY + h * 0.40f)
+                        lineTo(if (tIdx == 0) w * 0.01f else w * 0.40f, horizonY + h * 0.40f)
                         close()
                     }
                     drawPath(
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color(0xFFFFF8E1).copy(alpha = 0.11f), Color.Transparent),
+                            colors = listOf(Color(0xFFFFFBE6).copy(alpha = 0.16f), Color.Transparent),
                             startY = bankY + bankH,
-                            endY = horizonY + h * 0.34f
+                            endY = horizonY + h * 0.40f
                         ),
                         path = beamPath
                     )
@@ -416,11 +417,11 @@ internal fun DrawScope.drawStylizedStadiumEnvironment(
     // 7. VIVID MOWED EMERALD OUTFIELD TURF (perspective horizontal mowing bands)
     val turfTopY = boardTopY + boardH
     val turfH = (h - turfTopY + 12f).coerceAtLeast(0f)
-    val grassDark = if (isNight) Color(0xFF216932) else Color(0xFF2B803A)
-    val grassLight = if (isNight) Color(0xFF2F843D) else Color(0xFF3FA04C)
+    val grassDark = if (isNight) Color(0xFF1F7434) else Color(0xFF28843B)
+    val grassLight = if (isNight) Color(0xFF339644) else Color(0xFF43AB4F)
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(grassDark, grassLight, if (isNight) Color(0xFF287536) else Color(0xFF348F41)),
+            colors = listOf(grassDark, grassLight, if (isNight) Color(0xFF267D38) else Color(0xFF339342)),
             startY = turfTopY,
             endY = h
         ),

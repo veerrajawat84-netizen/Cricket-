@@ -223,6 +223,10 @@ fun CareerScreen(
     onOpenAuction: () -> Unit = {},
     onFanCheer: () -> Unit = {},
     onRetire: () -> Unit = {},
+    onSelectFormat: (MatchFormat) -> Unit = {},
+    onRespondCaptainOffer: (Boolean) -> Unit = {},
+    onDismissInterview: () -> Unit = {},
+    onStartWorldTour: (WorldTourStop) -> Unit = {},
     onOpenPractice: () -> Unit,
     onOpenTournament: () -> Unit,
     onOpenTeams: () -> Unit,
@@ -241,6 +245,9 @@ fun CareerScreen(
     var showPress by remember { mutableStateOf(false) }
     var showSkillsModal by remember { mutableStateOf(false) }
     var showDealsModal by remember { mutableStateOf(false) }
+    var showTablesDialog by remember { mutableStateOf(false) }
+    var tablesInitialTab by remember { mutableIntStateOf(0) }
+    var showWorldTourDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showFarewell by remember { mutableStateOf(false) }
     var lastSimToast by remember { mutableStateOf<String?>(null) }
@@ -261,19 +268,23 @@ fun CareerScreen(
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            onClick = onToggleMyPlayerOnly,
                             shape = RoundedCornerShape(10.dp),
-                            color = if (career.isMyPlayerOnly) ArcadeLime else ArcadeNavyCard,
+                            color = ArcadeLime,
                             border = BorderStroke(2.dp, ArcadeInk),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_my_player_btn")
+                            modifier = Modifier.heightIn(min = 42.dp).testTag("my_player_locked_badge")
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = ArcadeInk, modifier = Modifier.size(14.dp))
                                 Text(
-                                    if (career.isMyPlayerOnly) "MY PLAYER" else "FULL XI",
+                                    "MY PLAYER",
                                     fontFamily = BarlowCondensed,
                                     fontWeight = FontWeight.Black,
                                     fontSize = 12.sp,
-                                    color = if (career.isMyPlayerOnly) ArcadeInk else PureWhite
+                                    color = ArcadeInk
                                 )
                             }
                         }
@@ -372,7 +383,7 @@ fun CareerScreen(
                                         maxLines = 1
                                     )
                                     Text(
-                                        text = if (unlocked) tier.formatEn else "${tier.requiredRuns}R • ${tier.requiredMatches}M",
+                                        text = if (unlocked) tier.formatEn else "AVG ${tier.requiredAvg.toInt()} • ${tier.requiredRating} OVR",
                                         fontFamily = JetBrainsMono,
                                         fontSize = 9.sp,
                                         color = if (selected) ArcadeNavy else MistText
@@ -439,11 +450,27 @@ fun CareerScreen(
                                 }
                                 TeamCrest(oppTeam, size = 44.dp)
                                 Column {
-                                    Text("${myTeam.code} v ${oppTeam.code}", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 20.sp, color = ArcadeInk)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("${myTeam.code} v ${oppTeam.code}", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 20.sp, color = ArcadeInk)
+                                        Surface(
+                                            shape = RoundedCornerShape(5.dp),
+                                            color = if (career.seriesRound >= 3) ArcadeCoral else ArcadeNavy,
+                                            border = BorderStroke(1.dp, ArcadeInk)
+                                        ) {
+                                            Text(
+                                                career.seriesStageLabel,
+                                                fontFamily = JetBrainsMono,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 8.sp,
+                                                color = if (career.seriesRound >= 3) PureWhite else ArcadeLime,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        "${if (isHindi) activeTier.titleHi else activeTier.titleEn} • ${activeTier.defaultOvers} OV • ${activeTier.formatEn}",
+                                        "${if (isHindi) activeTier.titleHi else activeTier.titleEn} • ${career.selectedFormat.defaultOvers} OV • ${career.selectedFormat.ballLabel}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = ArcadeNavyElevated
+                                        color = if (career.selectedFormat.isRedBall) ArcadeCoral else ArcadeNavyElevated
                                     )
                                 }
                             }
@@ -452,8 +479,12 @@ fun CareerScreen(
                                 BroadcastButton(
                                     text = "SIM",
                                     onClick = {
+                                        val prevTier = career.currentTier
                                         val rec = onSimFixture()
-                                        lastSimToast = "SIM: ${rec.playerTeamCode} ${rec.playerScore} vs ${rec.opponentTeamCode} ${rec.opponentScore} • ${if (rec.won) "WIN +${activeTier.matchRewardCoins}◉" else "LOSS +${activeTier.matchRewardCoins / 2}◉"}"
+                                        val statusNote = if (nextTier != null && career.currentTier == prevTier) {
+                                            " • Keep performing for selection!"
+                                        } else ""
+                                        lastSimToast = "SIM: ${rec.playerTeamCode} ${rec.playerScore} vs ${rec.opponentTeamCode} ${rec.opponentScore} • ${if (rec.won) "WIN +${activeTier.matchRewardCoins}◉" else "LOSS +${activeTier.matchRewardCoins / 2}◉"}$statusNote"
                                     },
                                     isPrimary = false,
                                     modifier = Modifier.width(88.dp),
@@ -468,40 +499,96 @@ fun CareerScreen(
                                 )
                             }
                         }
+
+                        // Format Selector Strip: T20 / ODI / TEST (Red Ball)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (isHindi) "फॉर्मेट:" else "FORMAT:",
+                                fontFamily = BarlowCondensed,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 13.sp,
+                                color = ArcadeNavy
+                            )
+                            MatchFormat.entries.forEach { fmt ->
+                                val active = career.selectedFormat == fmt
+                                val bg = when {
+                                    active && fmt.isRedBall -> ArcadeCoral
+                                    active -> ArcadeLime
+                                    else -> ArcadeNavy.copy(alpha = 0.12f)
+                                }
+                                Surface(
+                                    onClick = { onSelectFormat(fmt) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = bg,
+                                    border = BorderStroke(if (active) 2.dp else 1.dp, ArcadeInk),
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("format_${fmt.name.lowercase()}")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                        Text(
+                                            if (fmt.isRedBall) "TEST • RED BALL" else fmt.shortLabel,
+                                            fontFamily = BarlowCondensed,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 14.sp,
+                                            color = if (active && fmt.isRedBall) PureWhite else ArcadeInk
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
                 // 2. PRESS CONFERENCE BANNER + PROMOTION GOAL ROW
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Press Dilemma
+                    // Press Dilemma / Post-Match Interview
                     Surface(
                         onClick = { showPress = true },
                         shape = RoundedCornerShape(14.dp),
-                        color = ArcadeNavyCard,
-                        border = BorderStroke(2.5.dp, ArcadeGold),
-                        modifier = Modifier.weight(1f).testTag("career_press_btn")
+                        color = if (career.pendingInterview) ArcadeCoral.copy(alpha = 0.25f) else ArcadeNavyCard,
+                        border = BorderStroke(if (career.pendingInterview) 3.dp else 2.5.dp, if (career.pendingInterview) ArcadeCoral else ArcadeGold),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("career_press_btn")
                     ) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Mic, contentDescription = null, tint = ArcadeGold, modifier = Modifier.size(24.dp))
+                            Icon(
+                                Icons.Default.Mic,
+                                contentDescription = null,
+                                tint = if (career.pendingInterview) ArcadeCoral else ArcadeGold,
+                                modifier = Modifier.size(24.dp)
+                            )
                             Column(Modifier.weight(1f)) {
-                                Text("THE PRESS ARE WAITING", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 15.sp, color = ArcadeGold)
-                                Text("Answer for +XP & Coins", style = MaterialTheme.typography.labelSmall, color = MistText)
+                                Text(
+                                    if (career.pendingInterview) "MEDIA INTERVIEW LIVE!" else "THE PRESS ARE WAITING",
+                                    fontFamily = BarlowCondensed,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 15.sp,
+                                    color = if (career.pendingInterview) ArcadeLime else ArcadeGold
+                                )
+                                Text(
+                                    if (career.pendingInterview) "Great knock! Tap to speak to press" else "Answer for +XP & Coins",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MistText
+                                )
                             }
                             Text("›", color = ArcadeLime, fontSize = 22.sp, fontWeight = FontWeight.Black)
                         }
                     }
 
-                    // Next Tier Promotion Goal Card
+                    // Next Tier Performance-Based Selection Card (NO time-based auto promotion!)
+                    val selStatus = nextTier?.let { career.checkSelectionEligibility(it) }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = ArcadeNavyCard,
-                        border = BorderStroke(2.5.dp, ArcadeInk),
-                        modifier = Modifier.weight(1f)
+                        border = BorderStroke(2.5.dp, if (selStatus?.isEligible == true) EmeraldLive else ArcadeInk),
+                        modifier = Modifier.weight(1.25f)
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    if (nextTier != null) "NEXT: ${nextTier.titleEn.uppercase()}" else "NATIONAL XI MAX TIER",
+                                    if (nextTier != null) "SELECTION: ${nextTier.titleEn.uppercase()}" else "NATIONAL XI MAX TIER",
                                     fontFamily = BarlowCondensed,
                                     fontWeight = FontWeight.Black,
                                     fontSize = 13.sp,
@@ -511,83 +598,149 @@ fun CareerScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    "${career.totalRuns}/$goalRuns R • ${career.matchesPlayed}/${nextTier?.requiredMatches ?: 9} M",
+                                    if (nextTier == null) "LEGEND" else "AVG ${String.format(java.util.Locale.US, "%.1f", career.battingAverage)}",
                                     fontFamily = JetBrainsMono,
                                     fontSize = 9.sp,
-                                    color = ArcadeLime
+                                    color = if (selStatus?.avgOk != false) ArcadeLime else ArcadeGold
                                 )
                             }
+                            if (nextTier != null && selStatus != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                                    SelectionReqChip("R ${career.totalRuns}/${selStatus.requiredRuns}", selStatus.runsOk)
+                                    SelectionReqChip("AVG ${String.format(java.util.Locale.US, "%.0f", selStatus.requiredAvg)}+", selStatus.avgOk)
+                                    SelectionReqChip("OVR ${selStatus.requiredRating}+", selStatus.ratingOk)
+                                    if (selStatus.requiredWickets > 0) {
+                                        SelectionReqChip("W ${career.totalWickets}/${selStatus.requiredWickets}", selStatus.wktsOk)
+                                    }
+                                    if (selStatus.requiredForm > 0f) {
+                                        SelectionReqChip("FRM ${selStatus.requiredForm.toInt()}+", selStatus.formOk)
+                                    }
+                                }
+                            }
                             Box(
-                                Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(ArcadeInk)
+                                Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)).background(ArcadeInk)
                             ) {
-                                Box(Modifier.fillMaxWidth(goalProgress).fillMaxHeight().background(ArcadeLime))
+                                Box(Modifier.fillMaxWidth(goalProgress).fillMaxHeight().background(if (selStatus?.isEligible == true) EmeraldLive else ArcadeLime))
                             }
                         }
                     }
                 }
 
-                // 3. YOUR CAREER TACTILE GRID
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CareerTile(
-                        title = "DEALS",
-                        subtitle = "${career.signedSponsorIds.size} Sponsors",
-                        icon = Icons.Default.Paid,
-                        badge = "₹",
-                        accent = EmeraldLive,
-                        onClick = { showDealsModal = true },
-                        modifier = Modifier.weight(1f),
-                        tag = "hub_deals_btn"
-                    )
-                    CareerTile(
-                        title = "SKILLS",
-                        subtitle = "${career.xpPoints} pts",
-                        icon = Icons.Default.TrendingUp,
-                        badge = if (career.xpPoints > 0) "${career.xpPoints}" else null,
-                        accent = ArcadeLime,
-                        onClick = { showSkillsModal = true },
-                        modifier = Modifier.weight(1f),
-                        tag = "hub_skills_btn"
-                    )
-                    CareerTile(
-                        title = "AUCTION",
-                        subtitle = "Mega Bid",
-                        icon = Icons.Default.Gavel,
-                        badge = "HOT",
-                        accent = ArcadeLime,
-                        onClick = onOpenAuction,
-                        modifier = Modifier.weight(1f),
-                        tag = "hub_auction_btn"
-                    )
-                    CareerTile(
-                        title = "NETS",
-                        subtitle = "Train",
-                        icon = Icons.Default.FitnessCenter,
-                        badge = null,
-                        accent = ArcadeSky,
-                        onClick = onOpenPractice,
-                        modifier = Modifier.weight(1f),
-                        tag = "hub_nets_btn"
-                    )
-                    CareerTile(
-                        title = "CUP",
-                        subtitle = "8-Team",
-                        icon = Icons.Default.EmojiEvents,
-                        badge = null,
-                        accent = ArcadeGold,
-                        onClick = onOpenTournament,
-                        modifier = Modifier.weight(1f),
-                        tag = "hub_cup_btn"
-                    )
-                    CareerTile(
-                        title = "RECAP",
-                        subtitle = "Poster",
-                        icon = Icons.Default.Badge,
-                        badge = null,
-                        accent = ArcadeCoral,
-                        onClick = { showRecap = true },
-                        modifier = Modifier.weight(1f),
-                        tag = "hub_recap_btn"
-                    )
+                // 3. YOUR CAREER TACTILE GRID (Clean 2x3 layout — Auction STRICTLY IPL-only!)
+                val isIplWindow = career.activeTier.isIplStage
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CareerTile(
+                            title = "DEALS",
+                            subtitle = "${career.signedSponsorIds.size} Sponsors",
+                            icon = Icons.Default.Paid,
+                            badge = "₹",
+                            accent = EmeraldLive,
+                            onClick = { showDealsModal = true },
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_deals_btn"
+                        )
+                        CareerTile(
+                            title = "SKILLS",
+                            subtitle = "${career.xpPoints} pts",
+                            icon = Icons.Default.TrendingUp,
+                            badge = if (career.xpPoints > 0) "${career.xpPoints}" else null,
+                            accent = ArcadeLime,
+                            onClick = { showSkillsModal = true },
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_skills_btn"
+                        )
+                        CareerTile(
+                            title = "AUCTION",
+                            subtitle = if (isIplWindow) "IPL Live" else "IPL Only",
+                            icon = if (isIplWindow) Icons.Default.Gavel else Icons.Default.Lock,
+                            badge = if (isIplWindow) "LIVE" else null,
+                            accent = if (isIplWindow) ArcadeLime else SlateDim,
+                            onClick = {
+                                if (isIplWindow) {
+                                    onOpenAuction()
+                                } else {
+                                    lastSimToast = if (isHindi) {
+                                        "ऑक्शन सिर्फ IPL के समय (U-19 IPL / IPL T20) खुलता है!"
+                                    } else {
+                                        "Auction opens ONLY during IPL stages (U-19 IPL / IPL T20)!"
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_auction_btn"
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CareerTile(
+                            title = "TABLES",
+                            subtitle = "Runs/Wkts/Pts",
+                            icon = Icons.Default.Leaderboard,
+                            badge = null,
+                            accent = ArcadeLime,
+                            onClick = {
+                                tablesInitialTab = 0
+                                showTablesDialog = true
+                            },
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_tables_btn"
+                        )
+                        CareerTile(
+                            title = "TOUR",
+                            subtitle = "India World Tour",
+                            icon = Icons.Default.FlightTakeoff,
+                            badge = if (career.worldTourCompletedIds.size < GameCatalog.worldTourStops.size) "NEW" else null,
+                            accent = ArcadeSky,
+                            onClick = { showWorldTourDialog = true },
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_world_tour_btn"
+                        )
+                        CareerTile(
+                            title = "NEWS",
+                            subtitle = "IND ${career.indiaSelectionChancePct}%",
+                            icon = Icons.Default.Newspaper,
+                            badge = if (career.newsFeed.isNotEmpty()) "${career.indiaSelectionChancePct}%" else null,
+                            accent = ArcadeCoral,
+                            onClick = {
+                                tablesInitialTab = 3
+                                showTablesDialog = true
+                            },
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_news_btn"
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CareerTile(
+                            title = "NETS",
+                            subtitle = "Train",
+                            icon = Icons.Default.FitnessCenter,
+                            badge = null,
+                            accent = ArcadeSky,
+                            onClick = onOpenPractice,
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_nets_btn"
+                        )
+                        CareerTile(
+                            title = "CUP",
+                            subtitle = "8-Team",
+                            icon = Icons.Default.EmojiEvents,
+                            badge = null,
+                            accent = ArcadeGold,
+                            onClick = onOpenTournament,
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_cup_btn"
+                        )
+                        CareerTile(
+                            title = "RECAP",
+                            subtitle = "Poster",
+                            icon = Icons.Default.Badge,
+                            badge = null,
+                            accent = ArcadeCoral,
+                            onClick = { showRecap = true },
+                            modifier = Modifier.weight(1f),
+                            tag = "hub_recap_btn"
+                        )
+                    }
                 }
 
                 // 4. PLAYER PROFILE + FORM STRIP CARD
@@ -605,13 +758,57 @@ fun CareerScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1.1f)) {
                             PlayerAvatarBadge(myTeam, skinColor, career.overallRating, size = 56.dp)
                             Column {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "${career.playerName.uppercase()} #${career.jerseyNumber}",
+                                        fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 22.sp, color = ArcadeInk
+                                    )
+                                    if (career.leadershipRole.badge.isNotEmpty()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(5.dp),
+                                            color = if (career.leadershipRole == LeadershipRole.CAPTAIN) ArcadeGold else ArcadeSky,
+                                            border = BorderStroke(1.5.dp, ArcadeInk)
+                                        ) {
+                                            Text(
+                                                career.leadershipRole.badge,
+                                                fontFamily = BarlowCondensed,
+                                                fontWeight = FontWeight.Black,
+                                                fontSize = 12.sp,
+                                                color = ArcadeInk,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                    val fStatus = career.formStatus
+                                    val fColor = when (fStatus) {
+                                        FormStatus.PRIME -> EmeraldLive
+                                        FormStatus.HOT -> ArcadeGold
+                                        FormStatus.STEADY -> ArcadeSky
+                                        FormStatus.COLD -> Color(0xFFFF8F00)
+                                        FormStatus.DOWN -> ArcadeCoral
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(5.dp),
+                                        color = fColor,
+                                        border = BorderStroke(1.dp, ArcadeInk)
+                                    ) {
+                                        Text(
+                                            "${fStatus.symbol} ${if (isHindi) fStatus.labelHi else fStatus.labelEn}",
+                                            fontFamily = JetBrainsMono,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 8.sp,
+                                            color = ArcadeInk,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 Text(
-                                    "${career.playerName.uppercase()} #${career.jerseyNumber}",
-                                    fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 22.sp, color = ArcadeInk
+                                    "${career.homeState.uppercase()} • AGE ${career.age} • ${career.role.name.replace('_', ' ')} • IND CHANCE ${career.indiaSelectionChancePct}%",
+                                    style = MaterialTheme.typography.labelSmall, color = ArcadeNavyElevated
                                 )
                                 Text(
-                                    "AGE ${career.age} • ${career.role.name.replace('_', ' ')} • ${career.matchesPlayed}M • ${career.totalRuns}R • ${career.totalWickets}W",
-                                    style = MaterialTheme.typography.labelSmall, color = ArcadeNavyElevated
+                                    "TEST ${career.testRuns}R • ODI ${career.odiRuns}R • T20 ${career.t20Runs}R • ALL ${career.totalAllFormatRuns}R / ${career.totalAllFormatWickets}W",
+                                    fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 9.sp, color = ArcadeNavy
                                 )
                                 if (career.contractSalaryCr > 0f) {
                                     Text(
@@ -708,15 +905,20 @@ fun CareerScreen(
                 playerName = career.playerName,
                 onBold = {
                     onAnswerPress(true)
+                    onDismissInterview()
                     showPress = false
                     lastSimToast = "PRESS: Bold statement! +2 Skill Pts & +40 Coins"
                 },
                 onCalm = {
                     onAnswerPress(false)
+                    onDismissInterview()
                     showPress = false
                     lastSimToast = "PRESS: Team-first response! +1 Skill Pt & +60 Coins"
                 },
-                onDismiss = { showPress = false }
+                onDismiss = {
+                    onDismissInterview()
+                    showPress = false
+                }
             )
         }
 
@@ -789,6 +991,108 @@ fun CareerScreen(
                 onDismiss = { showFarewell = false }
             )
         }
+
+        // Points Table / Most Runs / Most Wickets / News Modal
+        if (showTablesDialog) {
+            LeagueTablesDialog(
+                career = career,
+                isHindi = isHindi,
+                initialTab = tablesInitialTab,
+                onDismiss = { showTablesDialog = false }
+            )
+        }
+
+        // India World Tour Modal
+        if (showWorldTourDialog) {
+            WorldTourDialog(
+                career = career,
+                isHindi = isHindi,
+                onPlayStop = { stop ->
+                    showWorldTourDialog = false
+                    onStartWorldTour(stop)
+                },
+                onDismiss = { showWorldTourDialog = false }
+            )
+        }
+
+        // Coach Captain / Vice-Captain Offer Modal
+        val pendingRole = career.captainOfferPending
+        if (pendingRole != null) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(ArcadeInk.copy(alpha = 0.88f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = ArcadeNavyCard,
+                    border = BorderStroke(3.dp, ArcadeGold),
+                    modifier = Modifier.widthIn(max = 440.dp).padding(16.dp).testTag("captain_offer_dialog")
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = ArcadeGold, modifier = Modifier.size(32.dp))
+                            Text(
+                                text = "COACH OFFER: ${pendingRole.titleEn}!",
+                                fontFamily = BarlowCondensed,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 24.sp,
+                                color = ArcadeGold
+                            )
+                        }
+                        Text(
+                            text = if (isHindi) {
+                                "कोच ने आपके शानदार प्रदर्शन से खुश होकर आपको ${pendingRole.titleEn} (${pendingRole.badge}) का ऑफर दिया है! क्या आप स्वीकार करते हैं?"
+                            } else {
+                                "Impressed by your brilliant form, the coach is offering you ${pendingRole.titleEn} (${pendingRole.badge})! Captains earn +10% match bonus & boost India selection chances."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ArcadeCream
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BroadcastButton(
+                                text = "DECLINE",
+                                onClick = {
+                                    onRespondCaptainOffer(false)
+                                    lastSimToast = "Offer declined. Focusing on personal form."
+                                },
+                                isPrimary = false,
+                                modifier = Modifier.weight(1f),
+                                tag = "decline_captain_btn"
+                            )
+                            BroadcastButton(
+                                text = "ACCEPT ${pendingRole.badge}",
+                                onClick = {
+                                    onRespondCaptainOffer(true)
+                                    lastSimToast = "CONGRATS! You are now ${pendingRole.titleEn} (${pendingRole.badge})!"
+                                },
+                                isPrimary = true,
+                                modifier = Modifier.weight(1f),
+                                tag = "accept_captain_btn"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionReqChip(label: String, met: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(5.dp),
+        color = if (met) EmeraldLive.copy(alpha = 0.22f) else ArcadeInk.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, if (met) EmeraldLive else ArcadeBorder)
+    ) {
+        Text(
+            text = if (met) "✓ $label" else label,
+            fontFamily = JetBrainsMono,
+            fontWeight = FontWeight.Bold,
+            fontSize = 8.sp,
+            color = if (met) EmeraldLive else MistText,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            maxLines = 1
+        )
     }
 }
 

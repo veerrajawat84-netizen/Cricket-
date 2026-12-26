@@ -37,6 +37,13 @@ fun StadiumCanvas(
 ) {
     val batTeam = GameCatalog.teamById(matchState.activeInnings.battingTeamId)
     val bowlTeam = GameCatalog.teamById(matchState.activeInnings.bowlingTeamId)
+    val isRedBall = matchState.config.format.isRedBall
+    val batJerseyPrimary = if (isRedBall) Color(0xFFF6F4EA) else batTeam.primaryColor
+    val batJerseySecondary = if (isRedBall) Color(0xFFE5DFCE) else batTeam.secondaryColor
+    val batJerseyAccent = if (isRedBall) Color(0xFF9E1B1E) else batTeam.accentColor
+    val bowlJerseyPrimary = if (isRedBall) Color(0xFFF4F2E8) else bowlTeam.primaryColor
+    val bowlJerseySecondary = if (isRedBall) Color(0xFFDDE0E6) else bowlTeam.secondaryColor
+    val bowlJerseyAccent = if (isRedBall) Color(0xFF1A2B4C) else bowlTeam.accentColor
     val p = matchState.physics
     val showTargetReticle = (!matchState.isPlayerBatting && p.phase == BallPhase.PRE_DELIVERY) ||
         matchState.config.mode == MatchMode.PRACTICE_BOWLING
@@ -78,24 +85,25 @@ fun StadiumCanvas(
     ) {
         val w = size.width
         val h = size.height
-        val isNight = timeOfDay == TimeOfDay.NIGHT
+        val isNight = timeOfDay == TimeOfDay.NIGHT && !isRedBall
         val timeSec = (System.nanoTime() * 1e-9f)
 
         // Smooth camera sky-tilt when a lofted hit climbs high into the night sky (just like the video!)
         val hitSkyBoost = if (p.ballHitBat && p.phase == BallPhase.BALL_IN_PLAY && p.cameraAngle != CameraAngle.HIGH_DRONE) {
-            ((p.ballY - 1.4f) / 9.5f).coerceIn(0f, 1f) * h * 0.31f
+            ((p.ballY - 1.2f) / 8.5f).coerceIn(0f, 1f) * h * 0.34f
         } else {
             0f
         }
 
         val baseHorizonY = when (p.cameraAngle) {
-            CameraAngle.BROADCAST -> h * 0.425f
-            CameraAngle.BEHIND_BATTER -> h * 0.405f
+            CameraAngle.BROADCAST -> h * 0.42f
+            CameraAngle.BEHIND_BATTER -> h * 0.388f
             CameraAngle.BOWLER_RUNUP -> h * 0.41f
             CameraAngle.HIGH_DRONE -> h * 0.56f
         }
         val horizonY = baseHorizonY + hitSkyBoost
-        val panPx = -p.cameraPanX * (w * 0.12f)
+        val dynamicFollowX = if (p.ballHitBat && p.phase == BallPhase.BALL_IN_PLAY) (p.ballX * 0.015f).coerceIn(-0.45f, 0.45f) else 0f
+        val panPx = -(p.cameraPanX + dynamicFollowX) * (w * 0.14f)
         val isSixFlash = p.ballCrossedBoundary && p.lastShotDistanceMeters >= 58f
 
         fun project(wx: Float, wy: Float, wz: Float): StadiumProjected? {
@@ -311,9 +319,9 @@ fun StadiumCanvas(
             if (fp != null && fp.x in -60f..(w + 60f) && fp.y in -40f..(h + 80f)) {
                 drawStylizedAthlete(
                     p = fp,
-                    jerseyColor = bowlTeam.primaryColor,
-                    secondaryColor = bowlTeam.secondaryColor,
-                    accentColor = bowlTeam.accentColor,
+                    jerseyColor = bowlJerseyPrimary,
+                    secondaryColor = bowlJerseySecondary,
+                    accentColor = bowlJerseyAccent,
                     skinColor = Color(0xFFC98B55),
                     isKeeper = f.isKeeper,
                     isDiving = f.isDiving,
@@ -330,9 +338,9 @@ fun StadiumCanvas(
         if (bowlerProj != null) {
             drawStylizedAthlete(
                 p = bowlerProj,
-                jerseyColor = bowlTeam.primaryColor,
-                secondaryColor = bowlTeam.secondaryColor,
-                accentColor = bowlTeam.accentColor,
+                jerseyColor = bowlJerseyPrimary,
+                secondaryColor = bowlJerseySecondary,
+                accentColor = bowlJerseyAccent,
                 skinColor = Color(0xFFD59B69),
                 isKeeper = false,
                 isDiving = false,
@@ -348,9 +356,9 @@ fun StadiumCanvas(
         if (nsProj != null) {
             drawStylizedAthlete(
                 p = nsProj,
-                jerseyColor = batTeam.primaryColor,
-                secondaryColor = batTeam.secondaryColor,
-                accentColor = batTeam.accentColor,
+                jerseyColor = batJerseyPrimary,
+                secondaryColor = batJerseySecondary,
+                accentColor = batJerseyAccent,
                 skinColor = Color(0xFFC68642),
                 isKeeper = false,
                 isDiving = false,
@@ -370,22 +378,24 @@ fun StadiumCanvas(
                 if (a != null && b != null) {
                     val frac = i.toFloat() / p.ballTrail.size
                     val coreColor = when {
+                        isRedBall && p.ballHitBat && p.lastTiming == TimingRating.PERFECT -> Color(0xFFFFCA28)
+                        isRedBall -> Color(0xFFD32F2F)
                         p.ballHitBat && p.lastTiming == TimingRating.PERFECT -> Color(0xFFFFFBE0)
                         p.ballHitBat -> ArcadeLimeBright
                         else -> Color(0xFFFFFFFF)
                     }
-                    val widthBase = (b.scale * 0.068f * frac).coerceIn(2.2f, 14f)
+                    val widthBase = (b.scale * 0.088f * frac).coerceIn(2.6f, 17f)
                     if (graphics != GraphicsQuality.LOW) {
                         drawLine(
-                            color = coreColor.copy(alpha = frac * 0.30f),
+                            color = coreColor.copy(alpha = frac * 0.36f),
                             start = Offset(a.x, a.y),
                             end = Offset(b.x, b.y),
-                            strokeWidth = widthBase * 2.4f,
+                            strokeWidth = widthBase * 2.8f,
                             cap = StrokeCap.Round
                         )
                     }
                     drawLine(
-                        color = coreColor.copy(alpha = frac * 0.94f),
+                        color = coreColor.copy(alpha = frac * 0.96f),
                         start = Offset(a.x, a.y),
                         end = Offset(b.x, b.y),
                         strokeWidth = widthBase,
@@ -420,10 +430,11 @@ fun StadiumCanvas(
                     center = Offset(ballPos.x, ballPos.y)
                 )
             }
-            // Match white T20 glow ball in night sky or crimson seam leather ball in day
-            val ballInner = if (isNight) Color(0xFFFFFFFF) else Color(0xFFFF8A8E)
-            val ballMid = if (isNight) Color(0xFFECEFF1) else CricketCrimson
-            val ballOuter = if (isNight) Color(0xFF90A4AE) else Color(0xFF6B0A0F)
+            // Match gleaming red cherry leather ball in TEST matches, white T20 glow ball at night
+            val useRedCherry = isRedBall || !isNight
+            val ballInner = if (useRedCherry) Color(0xFFFF6E73) else Color(0xFFFFFFFF)
+            val ballMid = if (useRedCherry) Color(0xFFB71C1C) else Color(0xFFECEFF1)
+            val ballOuter = if (useRedCherry) Color(0xFF5A070A) else Color(0xFF90A4AE)
             drawCircle(
                 brush = Brush.radialGradient(
                     0.0f to ballInner,
@@ -438,7 +449,7 @@ fun StadiumCanvas(
             drawCircle(ArcadeInk.copy(alpha = 0.7f), radius = br, center = Offset(ballPos.x, ballPos.y), style = Stroke(width = 1.4f))
             val spinAngle = (timeSec * 420f) % 360f
             drawArc(
-                color = if (isNight) ArcadeCoral.copy(alpha = 0.90f) else PureWhite.copy(alpha = 0.94f),
+                color = if (useRedCherry) PureWhite.copy(alpha = 0.96f) else ArcadeCoral.copy(alpha = 0.90f),
                 startAngle = spinAngle,
                 sweepAngle = 155f,
                 useCenter = false,
@@ -454,9 +465,9 @@ fun StadiumCanvas(
         if (batProj != null && batProj.y < h + 220f) {
             drawHeroStrikerBatter(
                 p = batProj,
-                jerseyColor = batTeam.primaryColor,
-                secondaryColor = batTeam.secondaryColor,
-                accentColor = batTeam.accentColor,
+                jerseyColor = batJerseyPrimary,
+                secondaryColor = batJerseySecondary,
+                accentColor = batJerseyAccent,
                 skinColor = Color(0xFFB87A45),
                 stride = if (p.runningBetweenWickets) p.runTripProgress * 18f else 0f,
                 batProgress = p.batsmanSwingProgress,

@@ -147,6 +147,10 @@ fun RealCricketApp(viewModel: MatchViewModel) {
                 onOpenAuction = { viewModel.openAuction() },
                 onFanCheer = { viewModel.playFanCheer() },
                 onRetire = { viewModel.retirePlayer() },
+                onSelectFormat = { fmt -> viewModel.selectCareerFormat(fmt) },
+                onRespondCaptainOffer = { accept -> viewModel.respondToCaptainOffer(accept) },
+                onDismissInterview = { viewModel.dismissPendingInterview() },
+                onStartWorldTour = { stop -> viewModel.startWorldTourMatch(stop) },
                 onOpenPractice = { viewModel.navigateTo(AppScreen.Practice) },
                 onOpenTournament = { viewModel.navigateTo(AppScreen.Tournament) },
                 onOpenTeams = { viewModel.navigateTo(AppScreen.TeamDirectory) },
@@ -156,8 +160,8 @@ fun RealCricketApp(viewModel: MatchViewModel) {
 
             AppScreen.CreateCareer -> CreateCareerScreen(
                 isHindi = isHindi,
-                onCreateCareer = { name, jersey, hand, role, style, skin, teamId, myOnly ->
-                    viewModel.createOwnCareer(name, jersey, hand, role, style, skin, teamId, myOnly)
+                onCreateCareer = { name, jersey, hand, role, style, skin, teamId, myOnly, homeState ->
+                    viewModel.createOwnCareer(name, jersey, hand, role, style, skin, teamId, myOnly, homeState)
                 },
                 onBack = { viewModel.popBack() }
             )
@@ -216,6 +220,10 @@ fun RealCricketApp(viewModel: MatchViewModel) {
                 onTournamentNext = if (matchState.config.mode == MatchMode.TOURNAMENT && tournament.active && tournament.championId == null) {
                     { viewModel.navigateTo(AppScreen.Tournament) }
                 } else null,
+                onNextCareerMatch = if (matchState.config.mode == MatchMode.MY_PLAYER_CAREER) {
+                    { viewModel.playCareerFixture() }
+                } else null,
+                nextMatchLabel = "NEXT • ${career.seriesStageLabel} ►",
                 onMainMenu = { viewModel.goHome() }
             )
         }

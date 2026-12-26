@@ -30,7 +30,10 @@ class LocalStorage(private val context: Context) {
                 graphics = GraphicsQuality.entries.getOrElse(o.optInt("gfx", 2)) { GraphicsQuality.HIGH },
                 timeOfDay = TimeOfDay.entries.getOrElse(o.optInt("tod", 1)) { TimeOfDay.NIGHT },
                 sfxEnabled = o.optBoolean("sfx", true),
-                commentaryEnabled = o.optBoolean("comm", true)
+                commentaryEnabled = o.optBoolean("comm", true),
+                customBowlerSpeed = o.optDouble("cspeed", 1.0).toFloat().coerceIn(0.7f, 1.3f),
+                customTimingWindow = o.optDouble("ctiming", 1.0).toFloat().coerceIn(0.7f, 1.4f),
+                customAiAggression = o.optDouble("cai", 1.0).toFloat().coerceIn(0.6f, 1.4f)
             )
         }.getOrDefault(GameSettings())
     }
@@ -44,6 +47,9 @@ class LocalStorage(private val context: Context) {
             put("tod", settings.timeOfDay.ordinal)
             put("sfx", settings.sfxEnabled)
             put("comm", settings.commentaryEnabled)
+            put("cspeed", settings.customBowlerSpeed.toDouble())
+            put("ctiming", settings.customTimingWindow.toDouble())
+            put("cai", settings.customAiAggression.toDouble())
         }
         context.cricketDataStore.edit { it[keySettings] = o.toString() }
     }
@@ -101,12 +107,31 @@ class LocalStorage(private val context: Context) {
                 totalSalaryEarnedCr = o.optDouble("tsal", 0.0).toFloat(),
                 contractTeamId = o.optString("cteam").takeIf { it.isNotEmpty() },
                 isRetired = o.optBoolean("retired", false),
-                isMyPlayerOnly = o.optBoolean("myplayer", true),
+                isMyPlayerOnly = true,
                 battingHand = o.optString("bhand", "RIGHT"),
                 activeContractTitle = o.optString("ctitle", "Club Kit Stipend"),
                 signedSponsorIds = spSet,
                 ownedGearIds = gearSet,
-                totalEarningsCoins = o.optInt("tearn", 0)
+                totalEarningsCoins = o.optInt("tearn", 0),
+                homeState = o.optString("hstate", "Mumbai"),
+                leadershipRole = LeadershipRole.entries.getOrElse(o.optInt("lead", 0)) { LeadershipRole.PLAYER },
+                selectedFormat = MatchFormat.entries.getOrElse(o.optInt("fmt", 0)) { MatchFormat.T20 },
+                seriesRound = o.optInt("sround", 0),
+                seriesWins = o.optInt("swins", 0),
+                testRuns = o.optInt("truns", 0),
+                odiRuns = o.optInt("oruns", 0),
+                t20Runs = o.optInt("t20r", 0),
+                testWickets = o.optInt("twkts", 0),
+                odiWickets = o.optInt("owkts", 0),
+                t20Wickets = o.optInt("t20w", 0),
+                newsFeed = buildList {
+                    val na = o.optJSONArray("news") ?: JSONArray()
+                    for (i in 0 until na.length()) add(na.optString(i))
+                },
+                worldTourCompletedIds = buildSet {
+                    val wa = o.optJSONArray("wtour") ?: JSONArray()
+                    for (i in 0 until wa.length()) add(wa.optString(i))
+                }
             )
         }.getOrDefault(CareerProfile())
     }
@@ -120,6 +145,10 @@ class LocalStorage(private val context: Context) {
         c.signedSponsorIds.forEach { spArr.put(it) }
         val gearArr = JSONArray()
         c.ownedGearIds.forEach { gearArr.put(it) }
+        val newsArr = JSONArray()
+        c.newsFeed.take(10).forEach { newsArr.put(it) }
+        val wtArr = JSONArray()
+        c.worldTourCompletedIds.forEach { wtArr.put(it) }
         val o = JSONObject().apply {
             put("name", c.playerName)
             put("jersey", c.jerseyNumber)
@@ -159,6 +188,19 @@ class LocalStorage(private val context: Context) {
             put("sponsors", spArr)
             put("gear", gearArr)
             put("tearn", c.totalEarningsCoins)
+            put("hstate", c.homeState)
+            put("lead", c.leadershipRole.ordinal)
+            put("fmt", c.selectedFormat.ordinal)
+            put("sround", c.seriesRound)
+            put("swins", c.seriesWins)
+            put("truns", c.testRuns)
+            put("oruns", c.odiRuns)
+            put("t20r", c.t20Runs)
+            put("twkts", c.testWickets)
+            put("owkts", c.odiWickets)
+            put("t20w", c.t20Wickets)
+            put("news", newsArr)
+            put("wtour", wtArr)
         }
         context.cricketDataStore.edit { it[keyCareer] = o.toString() }
     }

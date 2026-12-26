@@ -130,7 +130,45 @@ object GameCatalog {
             primary = Color(0xFF00695C), secondary = Color(0xFF004D40), accent = Color(0xFFFFCA28),
             rating = 74, emblem = 3,
             names = listOf("N. Jagadeesan", "S. Sudharsan-K", "B. Indrajith-M", "V. Shankar-P", "S. Khan-T", "M. Ashwin-R", "R. Sai Kishore", "T. Natarajan-S", "S. Warrier", "M. Siddharth", "G. Periyasamy")
+        ),
+        buildTeam(
+            id = "DOM_GUJ", code = "GUJ", nameEn = "Gujarat Lions", nameHi = "गुजरात लायंस",
+            primary = Color(0xFFEF6C00), secondary = Color(0xFFBF360C), accent = Color(0xFFFFD54F),
+            rating = 74, emblem = 4,
+            names = listOf("P. Panchal-R", "U. Patel-K", "M. Hingrajia", "A. Desai-S", "H. Desai", "A. Patel-M", "C. Gaja", "S. Desai-T", "A. Nagwaswalla", "S. Vyas", "R. Bishnoi")
+        ),
+        buildTeam(
+            id = "DOM_UP", code = "UPR", nameEn = "UP Nawabs", nameHi = "यूपी नवाब्स",
+            primary = Color(0xFF0277BD), secondary = Color(0xFF01579B), accent = Color(0xFFFFEB3B),
+            rating = 73, emblem = 5,
+            names = listOf("A. Juyal-S", "S. Sharma-P", "R. Singh-M", "P. Garg-K", "D. Jurel-R", "S. Rizvi", "K. Sharma-N", "B. Kumar-D", "Y. Dayal-V", "A. Rajpoot", "S. Mavi-T")
+        ),
+        buildTeam(
+            id = "DOM_BEN", code = "BEN", nameEn = "Bengal Tigers", nameHi = "बंगाल टाइगर्स",
+            primary = Color(0xFFC62828), secondary = Color(0xFF4E342E), accent = Color(0xFFFFD600),
+            rating = 74, emblem = 6,
+            names = listOf("A. Easwaran-K", "S. Gharami", "A. Majumdar", "M. Tiwary-R", "A. Porel", "S. Ahmed-N", "A. Gharami", "M. Shami-B", "A. Deep-S", "M. Kumar-P", "I. Porel")
+        ),
+        buildTeam(
+            id = "DOM_PUN", code = "PUN", nameEn = "Punjab Kings XI", nameHi = "पंजाब किंग्स XI",
+            primary = Color(0xFFD32F2F), secondary = Color(0xFF880E4F), accent = Color(0xFFFFCA28),
+            rating = 75, emblem = 7,
+            names = listOf("P. Singh-R", "A. Sharma-K", "M. Singh-P", "N. Wadhera", "R. Dhawan-N", "S. Brar", "M. Markande", "A. Singh-B", "H. Brar-S", "S. Kaul", "B. Dhanda")
         )
+    )
+
+    val indianStates: List<String> = listOf(
+        "Mumbai", "Delhi", "Karnataka", "Tamil Nadu", "Gujarat",
+        "Uttar Pradesh", "Bengal", "Punjab", "Maharashtra",
+        "Rajasthan", "Madhya Pradesh", "Hyderabad", "Bihar", "Haryana"
+    )
+
+    val worldTourStops: List<WorldTourStop> = listOf(
+        WorldTourStop("wt_aus_test", "AUS_GOLD", "Australia", "ऑस्ट्रेलिया", "Melbourne Cricket Ground", MatchFormat.TEST, 260, 0f),
+        WorldTourStop("wt_eng_test", "ENG_CRIM", "England", "इंग्लैंड", "London Pavilion", MatchFormat.TEST, 280, 0f),
+        WorldTourStop("wt_sa_odi", "SA_JADE", "South Africa", "दक्षिण अफ्रीका", "Cape Town Oval", MatchFormat.ODI, 240, 0f),
+        WorldTourStop("wt_nz_t20", "NZ_BLK", "New Zealand", "न्यूज़ीलैंड", "Auckland Harbor", MatchFormat.T20, 220, 0f),
+        WorldTourStop("wt_wi_t20", "WI_MAR", "West Indies", "वेस्ट इंडीज", "Barbados Bay", MatchFormat.T20, 220, 0f)
     )
 
     val premierT20Teams: List<Team> = listOf(

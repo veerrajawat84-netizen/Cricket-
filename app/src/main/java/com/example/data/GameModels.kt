@@ -21,6 +21,37 @@ enum class GraphicsQuality(val crowdMultiplier: Float, val showParticles: Boolea
 
 enum class TimeOfDay { DAY, NIGHT }
 
+enum class MatchFormat(val shortLabel: String, val ballLabel: String, val defaultOvers: Int, val isRedBall: Boolean) {
+    T20("T20", "WHITE BALL", 5, false),
+    ODI("ODI", "WHITE BALL", 10, false),
+    TEST("TEST", "RED BALL", 6, true)
+}
+
+enum class LeadershipRole(val titleEn: String, val badge: String) {
+    PLAYER("PLAYER", ""),
+    VICE_CAPTAIN("VICE-CAPTAIN", "VC"),
+    CAPTAIN("CAPTAIN", "C")
+}
+
+enum class FormStatus(val labelEn: String, val labelHi: String, val symbol: String) {
+    PRIME("PRIME", "प्राइम", "★"),
+    HOT("HOT", "हॉट", "▲"),
+    STEADY("STEADY", "स्टेडी", "●"),
+    COLD("COLD", "कोल्ड", "◆"),
+    DOWN("DOWN", "डाउन", "▼")
+}
+
+data class WorldTourStop(
+    val id: String,
+    val opponentTeamId: String,
+    val countryEn: String,
+    val countryHi: String,
+    val venueEn: String,
+    val format: MatchFormat,
+    val rewardCoins: Int,
+    val requiredAvg: Float = 0f
+)
+
 enum class ShotType(val power: Float, val loftFactor: Float, val timingWindow: Float, val baseAngleDeg: Float) {
     DEFEND(0.28f, 0.08f, 0.19f, 0f),
     STRAIGHT_DRIVE(0.76f, 0.16f, 0.15f, 0f),
@@ -90,18 +121,25 @@ enum class CareerTier(
     val matchRewardCoins: Int,
     val minAge: Int,
     val contractTitle: String,
-    val annualSalaryCr: Float
+    val annualSalaryCr: Float,
+    val requiredAvg: Float = 0f,
+    val requiredWickets: Int = 0,
+    val requiredRating: Int = 50,
+    val requiredFormAvg: Float = 0f
 ) {
-    CLUB_CRICKET(0, "Club Cricket", "क्लब क्रिकेट", "CLUB T20", 0, 0, 2, 45, 13, "Club Kit Stipend", 0.02f),
-    UNDER_14(1, "Under-14", "अंडर-14", "U-14 CUP", 20, 1, 2, 65, 14, "District U-14 Retainer", 0.05f),
-    UNDER_15(2, "Under-15", "अंडर-15", "U-15 ZONE", 50, 2, 3, 85, 15, "Academy Scholarship", 0.10f),
-    UNDER_19(3, "Under-19", "अंडर-19", "U-19 STATE", 95, 3, 3, 115, 17, "Youth State Contract", 0.22f),
-    STATE_SENIOR(4, "State Trophy", "स्टेट ट्रॉफी", "STATE T20", 145, 4, 5, 150, 19, "Senior State Fee", 0.45f),
-    RANJI_TROPHY(5, "Ranji Trophy", "रणजी ट्रॉफी", "FIRST-CLASS", 210, 5, 5, 190, 20, "First-Class Central", 0.85f),
-    U19_IPL(6, "U-19 IPL", "U-19 IPL", "YOUTH T20", 280, 6, 5, 240, 21, "Emerging League Deal", 1.50f),
-    PREMIER_T20_LEAGUE(7, "IPL T20", "IPL T20", "FRANCHISE", 370, 8, 5, 320, 22, "Pro Franchise Contract", 5.00f),
-    INDIA_A(8, "India A", "इंडिया A", "A-SERIES", 480, 10, 5, 390, 24, "India A Tour Fee", 8.50f),
-    NATIONAL_TEAM(9, "International", "इंटरनेशनल", "INTL XI", 600, 12, 5, 500, 25, "Grade-A Central Deal", 15.00f)
+    CLUB_CRICKET(0, "Club Cricket", "क्लब क्रिकेट", "CLUB T20", 0, 0, 2, 45, 13, "Club Kit Stipend", 0.02f, 0f, 0, 45, 0f),
+    UNDER_14(1, "Under-14", "अंडर-14", "U-14 CUP", 25, 1, 2, 65, 14, "District U-14 Retainer", 0.05f, 20f, 0, 52, 16f),
+    UNDER_15(2, "Under-15", "अंडर-15", "U-15 ZONE", 60, 2, 3, 85, 15, "Academy Scholarship", 0.10f, 24f, 0, 55, 20f),
+    UNDER_19(3, "Under-19", "अंडर-19", "U-19 STATE", 110, 3, 3, 115, 17, "Youth State Contract", 0.22f, 28f, 1, 59, 24f),
+    STATE_SENIOR(4, "State Trophy", "स्टेट ट्रॉफी", "STATE T20", 175, 5, 5, 150, 19, "Senior State Fee", 0.45f, 30f, 2, 63, 26f),
+    RANJI_TROPHY(5, "Ranji Trophy", "रणजी ट्रॉफी", "FIRST-CLASS", 240, 6, 5, 190, 20, "First-Class Central", 0.85f, 33f, 3, 67, 29f),
+    U19_IPL(6, "U-19 IPL", "U-19 IPL", "YOUTH T20", 310, 7, 5, 240, 21, "Emerging League Deal", 1.50f, 35f, 4, 71, 31f),
+    PREMIER_T20_LEAGUE(7, "IPL T20", "IPL T20", "FRANCHISE", 420, 9, 5, 320, 22, "Pro Franchise Contract", 5.00f, 38f, 5, 75, 34f),
+    INDIA_A(8, "India A", "इंडिया A", "A-SERIES", 550, 11, 5, 390, 24, "India A Tour Fee", 8.50f, 40f, 7, 79, 36f),
+    NATIONAL_TEAM(9, "International", "इंटरनेशनल", "INTL XI", 680, 13, 5, 500, 25, "Grade-A Central Deal", 15.00f, 42f, 9, 83, 38f);
+
+    val isIplStage: Boolean
+        get() = this == U19_IPL || this == PREMIER_T20_LEAGUE
 }
 
 data class Stadium(
@@ -150,7 +188,10 @@ data class GameSettings(
     val graphics: GraphicsQuality = GraphicsQuality.HIGH,
     val timeOfDay: TimeOfDay = TimeOfDay.NIGHT,
     val sfxEnabled: Boolean = true,
-    val commentaryEnabled: Boolean = true
+    val commentaryEnabled: Boolean = true,
+    val customBowlerSpeed: Float = 1.0f,
+    val customTimingWindow: Float = 1.0f,
+    val customAiAggression: Float = 1.0f
 )
 
 data class CareerProfile(
@@ -191,11 +232,128 @@ data class CareerProfile(
     val activeContractTitle: String = "Club Kit Stipend",
     val signedSponsorIds: Set<String> = emptySet(),
     val ownedGearIds: Set<String> = emptySet(),
-    val totalEarningsCoins: Int = 0
+    val totalEarningsCoins: Int = 0,
+    val homeState: String = "Mumbai",
+    val leadershipRole: LeadershipRole = LeadershipRole.PLAYER,
+    val captainOfferPending: LeadershipRole? = null,
+    val selectedFormat: MatchFormat = MatchFormat.T20,
+    val seriesRound: Int = 0, // 0,1,2 = League, 3 = Semi-Final, 4 = Final
+    val seriesWins: Int = 0,
+    val testRuns: Int = 0,
+    val odiRuns: Int = 0,
+    val t20Runs: Int = 0,
+    val testWickets: Int = 0,
+    val odiWickets: Int = 0,
+    val t20Wickets: Int = 0,
+    val newsFeed: List<String> = emptyList(),
+    val pendingInterview: Boolean = false,
+    val worldTourCompletedIds: Set<String> = emptySet()
 ) {
     val overallRating: Int
         get() = ((skillPower + skillTiming + skillSpeed + skillAccuracy) / 4).coerceIn(45, 99)
+
+    val totalAllFormatRuns: Int
+        get() = maxOf(totalRuns, testRuns + odiRuns + t20Runs)
+
+    val totalAllFormatWickets: Int
+        get() = maxOf(totalWickets, testWickets + odiWickets + t20Wickets)
+
+    val battingAverage: Float
+        get() = if (matchesPlayed > 0) totalRuns.toFloat() / matchesPlayed else 0f
+
+    val recentFormAverage: Float
+        get() = if (formScores.isNotEmpty()) formScores.average().toFloat() else 0f
+
+    val formStatus: FormStatus
+        get() = when {
+            matchesPlayed == 0 -> FormStatus.STEADY
+            recentFormAverage >= 46f -> FormStatus.PRIME
+            recentFormAverage >= 34f -> FormStatus.HOT
+            recentFormAverage >= 20f -> FormStatus.STEADY
+            recentFormAverage >= 10f -> FormStatus.COLD
+            else -> FormStatus.DOWN
+        }
+
+    val indiaSelectionChancePct: Int
+        get() {
+            val tierPart = (currentTier.order.toFloat() / 9f) * 35f
+            val avgPart = (battingAverage / 42f).coerceIn(0f, 1f) * 25f
+            val formPart = (recentFormAverage / 44f).coerceIn(0f, 1f) * 20f
+            val ovrPart = ((overallRating - 48f) / 36f).coerceIn(0f, 1f) * 15f
+            val leadBonus = when (leadershipRole) {
+                LeadershipRole.CAPTAIN -> 5f
+                LeadershipRole.VICE_CAPTAIN -> 3f
+                else -> 0f
+            }
+            return (tierPart + avgPart + formPart + ovrPart + leadBonus).toInt().coerceIn(5, 99)
+        }
+
+    val seriesStageLabel: String
+        get() = when (seriesRound) {
+            3 -> "SEMI-FINAL"
+            4 -> "FINAL"
+            else -> "LEAGUE M${seriesRound + 1}"
+        }
+
+    /**
+     * Strict performance-based selection check (NEVER promotes by time/matches alone).
+     * Bowlers qualify with wickets + rating; batters/all-rounders qualify with runs + average + form + rating.
+     */
+    fun checkSelectionEligibility(nextTier: CareerTier): SelectionStatus {
+        val isBowler = role == PlayerRole.BOWLER
+        val reqRuns = if (isBowler) (nextTier.requiredRuns * 0.35f).toInt() else nextTier.requiredRuns
+        val reqAvg = if (isBowler) 8f else nextTier.requiredAvg
+        val reqWkts = when (role) {
+            PlayerRole.BOWLER -> maxOf(1, nextTier.requiredWickets * 2)
+            PlayerRole.ALL_ROUNDER -> nextTier.requiredWickets
+            else -> 0
+        }
+        val reqForm = if (isBowler) 0f else nextTier.requiredFormAvg
+        val reqRating = nextTier.requiredRating
+
+        val matchesOk = matchesPlayed >= nextTier.requiredMatches
+        val runsOk = totalRuns >= reqRuns
+        val avgOk = battingAverage >= reqAvg
+        val wktsOk = totalWickets >= reqWkts
+        val ratingOk = overallRating >= reqRating
+        val formOk = isBowler || recentFormAverage >= reqForm || highestScore >= (reqForm * 1.4f).toInt()
+        val isEligible = matchesOk && runsOk && avgOk && wktsOk && ratingOk && formOk
+
+        return SelectionStatus(
+            isEligible = isEligible,
+            matchesOk = matchesOk,
+            runsOk = runsOk,
+            requiredRuns = reqRuns,
+            avgOk = avgOk,
+            currentAvg = battingAverage,
+            requiredAvg = reqAvg,
+            wktsOk = wktsOk,
+            requiredWickets = reqWkts,
+            ratingOk = ratingOk,
+            requiredRating = reqRating,
+            formOk = formOk,
+            currentForm = recentFormAverage,
+            requiredForm = reqForm
+        )
+    }
 }
+
+data class SelectionStatus(
+    val isEligible: Boolean,
+    val matchesOk: Boolean,
+    val runsOk: Boolean,
+    val requiredRuns: Int,
+    val avgOk: Boolean,
+    val currentAvg: Float,
+    val requiredAvg: Float,
+    val wktsOk: Boolean,
+    val requiredWickets: Int,
+    val ratingOk: Boolean,
+    val requiredRating: Int,
+    val formOk: Boolean,
+    val currentForm: Float,
+    val requiredForm: Float
+)
 
 data class SponsorDeal(
     val id: String,
@@ -354,7 +512,10 @@ data class MatchConfig(
     val stadiumId: String = "emerald_oval",
     val overs: Int = 5,
     val timeOfDay: TimeOfDay = TimeOfDay.NIGHT,
-    val difficulty: Difficulty = Difficulty.MEDIUM
+    val difficulty: Difficulty = Difficulty.MEDIUM,
+    val format: MatchFormat = MatchFormat.T20,
+    val seriesLabel: String = "",
+    val worldTourStopId: String? = null
 )
 
 data class FielderVisual(
@@ -592,6 +753,20 @@ data class MatchState(
             config.mode == MatchMode.PRACTICE_BOWLING -> false
             config.mode == MatchMode.PRACTICE_FIELDING -> false
             else -> activeInnings.battingTeamId == config.playerTeamId
+        }
+
+    /**
+     * In MY_PLAYER_CAREER mode, the user may ONLY control their own career player (squad index 0):
+     * - Batting: only when strikerIndex == 0 and player is not out.
+     * - Bowling: only when currentBowlerIndex == 0 (their own bowling over).
+     */
+    val isUserControllingActivePlayer: Boolean
+        get() = if (config.mode != MatchMode.MY_PLAYER_CAREER) {
+            true
+        } else if (isPlayerBatting) {
+            activeInnings.strikerIndex == 0 && activeInnings.battingStats["${config.playerTeamId}_p0"]?.isOut != true
+        } else {
+            activeInnings.currentBowlerIndex == 0
         }
 
     val targetRuns: Int?

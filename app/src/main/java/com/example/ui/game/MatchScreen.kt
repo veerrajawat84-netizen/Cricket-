@@ -232,9 +232,34 @@ fun MatchScreen(
                 }
             }
 
-            // Bottom Gameplay Controls (only when innings live)
+            // Bottom Gameplay Controls (only when innings live & user controls active player)
             if ((matchState.phase == MatchPhase.INNINGS_1 || matchState.phase == MatchPhase.INNINGS_2) && !isFieldingPractice) {
-                if (matchState.isPlayerBatting) {
+                if (matchState.config.mode == MatchMode.MY_PLAYER_CAREER && !matchState.isUserControllingActivePlayer) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ArcadeNavy.copy(alpha = 0.94f),
+                            border = BorderStroke(2.5.dp, ArcadeSky),
+                            shadowElevation = 6.dp
+                        ) {
+                            Text(
+                                text = if (matchState.isPlayerBatting) {
+                                    if (isHindi) "पार्टनर बैटिंग • ऑटो सिम..." else "PARTNER BATTING • AUTO SIM..."
+                                } else {
+                                    if (isHindi) "टीममेट बॉलिंग • ऑटो सिम..." else "TEAMMATE BOWLING • AUTO SIM..."
+                                },
+                                fontFamily = BarlowCondensed,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 19.sp,
+                                color = ArcadeSky,
+                                modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
+                } else if (matchState.isPlayerBatting) {
                     BattingControls(
                         matchState = matchState,
                         strings = strings,

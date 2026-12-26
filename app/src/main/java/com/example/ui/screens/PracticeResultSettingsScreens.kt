@@ -114,6 +114,8 @@ fun MatchResultScreen(
     isHindi: Boolean,
     onRematch: () -> Unit,
     onTournamentNext: (() -> Unit)?,
+    onNextCareerMatch: (() -> Unit)? = null,
+    nextMatchLabel: String = "NEXT MATCH ►",
     onMainMenu: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) } // 0=Highlights, 1=Inn1, 2=Inn2
@@ -223,7 +225,9 @@ fun MatchResultScreen(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BroadcastButton(strings.mainMenu, onClick = onMainMenu, isPrimary = false, modifier = Modifier.weight(1f), tag = "result_menu_btn")
-            if (onTournamentNext != null) {
+            if (onNextCareerMatch != null) {
+                BroadcastButton(nextMatchLabel, onClick = onNextCareerMatch, isPrimary = true, modifier = Modifier.weight(1.3f), tag = "result_next_career_btn")
+            } else if (onTournamentNext != null) {
                 BroadcastButton(strings.nextRound, onClick = onTournamentNext, isPrimary = true, modifier = Modifier.weight(1f), tag = "result_next_round_btn")
             } else {
                 BroadcastButton(strings.rematch, onClick = onRematch, isPrimary = true, modifier = Modifier.weight(1f), tag = "result_rematch_btn")
@@ -267,16 +271,43 @@ fun ProfileScreen(
             // Career Summary
             Surface(shape = RoundedCornerShape(16.dp), color = TurfMid, border = BorderStroke(1.dp, StadiumGold.copy(alpha = 0.6f)), modifier = Modifier.weight(0.95f).fillMaxHeight()) {
                 Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(career.playerName, style = MaterialTheme.typography.headlineLarge, color = StadiumGoldBright)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(career.playerName, style = MaterialTheme.typography.headlineLarge, color = StadiumGoldBright)
+                        if (career.leadershipRole.badge.isNotEmpty()) {
+                            Surface(shape = RoundedCornerShape(6.dp), color = StadiumGold) {
+                                Text(
+                                    career.leadershipRole.badge,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = TurfDeep,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "${career.homeState.uppercase()} • FORM: ${career.formStatus.symbol} ${if (isHindi) career.formStatus.labelHi else career.formStatus.labelEn} • IND CHANCE: ${career.indiaSelectionChancePct}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldLive
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         StatMini("MATCHES", "${career.matchesPlayed}")
                         StatMini("WON", "${career.matchesWon}")
                         StatMini("CUPS", "${career.tournamentsWon}")
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        StatMini("RUNS", "${career.totalRuns}")
-                        StatMini("WICKETS", "${career.totalWickets}")
+                        StatMini("ALL RUNS", "${career.totalAllFormatRuns}")
+                        StatMini("ALL WKTS", "${career.totalAllFormatWickets}")
                         StatMini("SIXES", "${career.totalSixes}")
+                    }
+                    Surface(shape = RoundedCornerShape(10.dp), color = TurfSurface, border = BorderStroke(1.dp, TurfBorder), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("ALL-FORMAT RECORD", style = MaterialTheme.typography.labelLarge, color = StadiumGold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                StatMini("TEST", "${career.testRuns}R / ${career.testWickets}W")
+                                StatMini("ODI", "${career.odiRuns}R / ${career.odiWickets}W")
+                                StatMini("T20", "${career.t20Runs}R / ${career.t20Wickets}W")
+                            }
+                        }
                     }
                     RatingBar("HIGH SCORE", career.highestScore.coerceAtMost(100), EmeraldLive)
                 }
@@ -373,6 +404,37 @@ fun SettingsScreen(
                 onSelect = { t -> onUpdateSettings { it.copy(timeOfDay = t) } }
             )
 
+            // Custom Difficulty Sliders
+            Surface(shape = RoundedCornerShape(14.dp), color = TurfMid, border = BorderStroke(1.5.dp, StadiumGold.copy(alpha = 0.6f)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("CUSTOM DIFFICULTY", style = MaterialTheme.typography.titleMedium, color = StadiumGoldBright)
+                    SettingSliderRow(
+                        label = "Bowler Speed",
+                        value = settings.customBowlerSpeed,
+                        range = 0.75f..1.30f,
+                        valueText = "${(settings.customBowlerSpeed * 100).toInt()}%",
+                        onValueChange = { v -> onUpdateSettings { it.copy(customBowlerSpeed = v) } },
+                        tag = "slider_bowler_speed"
+                    )
+                    SettingSliderRow(
+                        label = "Timing Window",
+                        value = settings.customTimingWindow,
+                        range = 0.70f..1.35f,
+                        valueText = "${(settings.customTimingWindow * 100).toInt()}%",
+                        onValueChange = { v -> onUpdateSettings { it.copy(customTimingWindow = v) } },
+                        tag = "slider_timing_window"
+                    )
+                    SettingSliderRow(
+                        label = "AI Aggression",
+                        value = settings.customAiAggression,
+                        range = 0.70f..1.35f,
+                        valueText = "${(settings.customAiAggression * 100).toInt()}%",
+                        onValueChange = { v -> onUpdateSettings { it.copy(customAiAggression = v) } },
+                        tag = "slider_ai_aggression"
+                    )
+                }
+            }
+
             SettingSwitchRow(strings.adaptiveAiLabel, settings.adaptiveAi) { v -> onUpdateSettings { it.copy(adaptiveAi = v) } }
             SettingSwitchRow(strings.sfxLabel, settings.sfxEnabled) { v -> onUpdateSettings { it.copy(sfxEnabled = v) } }
             SettingSwitchRow(strings.commentaryLabel, settings.commentaryEnabled) { v -> onUpdateSettings { it.copy(commentaryEnabled = v) } }
@@ -428,5 +490,32 @@ private fun SettingSwitchRow(
             Text(label, style = MaterialTheme.typography.titleMedium, color = PureWhite)
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
+    }
+}
+
+@Composable
+private fun SettingSliderRow(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    onValueChange: (Float) -> Unit,
+    tag: String
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = PureWhite)
+            Text(valueText, style = MaterialTheme.typography.labelLarge, color = StadiumGoldBright)
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = StadiumGoldBright,
+                activeTrackColor = StadiumGold
+            ),
+            modifier = Modifier.fillMaxWidth().testTag(tag)
+        )
     }
 }

@@ -43,7 +43,8 @@ fun CreateCareerScreen(
         bowlerStyle: BowlerStyle,
         skinIndex: Int,
         homeTeamId: String,
-        myPlayerOnly: Boolean
+        myPlayerOnly: Boolean,
+        homeState: String
     ) -> Unit,
     onBack: () -> Unit
 ) {
@@ -54,6 +55,7 @@ fun CreateCareerScreen(
     var bowlerStyle by remember { mutableStateOf(BowlerStyle.FAST) }
     var skinIndex by remember { mutableIntStateOf(1) }
     var homeTeamId by remember { mutableStateOf(GameCatalog.domesticTeams.first().id) }
+    var homeState by remember { mutableStateOf(GameCatalog.indianStates.first()) }
     var myPlayerOnly by remember { mutableStateOf(true) }
 
     val selectedTeam = GameCatalog.teamById(homeTeamId)
@@ -100,7 +102,7 @@ fun CreateCareerScreen(
                             color = ArcadeInk
                         )
                         Text(
-                            text = "AGE 13 • CLUB CRICKET • $battingHand-HAND ${role.name.replace('_', ' ')}",
+                            text = "AGE 13 • ${homeState.uppercase()} • $battingHand-HAND ${role.name.replace('_', ' ')}",
                             fontFamily = JetBrainsMono,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
@@ -290,36 +292,41 @@ fun CreateCareerScreen(
                         }
                     }
 
-                    Text(if (isHindi) "खेलने का तरीका" else "MATCH CONTROL MODE", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 16.sp, color = ArcadeLime)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(
-                            onClick = { myPlayerOnly = true },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (myPlayerOnly) ArcadeLime else ArcadeNavyElevated,
-                            border = BorderStroke(2.5.dp, ArcadeInk),
-                            modifier = Modifier.weight(1f).heightIn(min = 64.dp).testTag("mode_my_player_btn")
-                        ) {
-                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.Person, contentDescription = null, tint = if (myPlayerOnly) ArcadeInk else ArcadeLime)
-                                Column {
-                                    Text("ONLY MY PLAYER", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 16.sp, color = if (myPlayerOnly) ArcadeInk else PureWhite)
-                                    Text("Only play your own turns", style = MaterialTheme.typography.labelSmall, color = if (myPlayerOnly) ArcadeNavy else MistText)
+                    Text(if (isHindi) "आपका राज्य चुनें (HOME STATE)" else "HOME STATE", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 16.sp, color = ArcadeLime)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(GameCatalog.indianStates) { st ->
+                            val sel = st == homeState
+                            Surface(
+                                onClick = { homeState = st },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (sel) ArcadeGold else ArcadeNavyElevated,
+                                border = BorderStroke(2.dp, if (sel) ArcadeInk else ArcadeBorder),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("state_${st.lowercase().replace(' ', '_')}")
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                    Text(st.uppercase(), fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 14.sp, color = if (sel) ArcadeInk else PureWhite)
                                 }
                             }
                         }
-                        Surface(
-                            onClick = { myPlayerOnly = false },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (!myPlayerOnly) ArcadeSky else ArcadeNavyElevated,
-                            border = BorderStroke(2.5.dp, ArcadeInk),
-                            modifier = Modifier.weight(1f).heightIn(min = 64.dp).testTag("mode_full_team_btn")
-                        ) {
-                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.SportsCricket, contentDescription = null, tint = if (!myPlayerOnly) ArcadeInk else ArcadeSky)
-                                Column {
-                                    Text("FULL TEAM", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 16.sp, color = if (!myPlayerOnly) ArcadeInk else PureWhite)
-                                    Text("Control entire XI", style = MaterialTheme.typography.labelSmall, color = if (!myPlayerOnly) ArcadeNavy else MistText)
-                                }
+                    }
+
+                    Text(if (isHindi) "खेलने का तरीका (LOCKED)" else "MATCH CONTROL MODE (LOCKED)", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 16.sp, color = ArcadeLime)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = ArcadeLime,
+                        border = BorderStroke(2.5.dp, ArcadeInk),
+                        modifier = Modifier.fillMaxWidth().testTag("mode_my_player_locked")
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Default.Person, contentDescription = null, tint = ArcadeInk, modifier = Modifier.size(24.dp))
+                            Column {
+                                Text("ONLY MY PLAYER • NO TEAMMATE CONTROL", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 17.sp, color = ArcadeInk)
+                                Text(
+                                    if (isHindi) "आप सिर्फ अपने बनाए खिलाड़ी से खेलेंगे — बाकी टीम ऑटो खेलेगी।"
+                                    else "Control strictly your own player. Teammates & opponents auto-play.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ArcadeNavy
+                                )
                             }
                         }
                     }
@@ -337,7 +344,8 @@ fun CreateCareerScreen(
                         bowlerStyle,
                         skinIndex,
                         homeTeamId,
-                        myPlayerOnly
+                        myPlayerOnly,
+                        homeState
                     )
                 },
                 shape = RoundedCornerShape(14.dp),
