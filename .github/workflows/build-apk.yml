@@ -2,12 +2,16 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, master ]
   workflow_dispatch:
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -19,21 +23,126 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK components
+      - name: Configure Android SDK and install packages
+        shell: bash
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" || true
-          sdkmanager "platforms;android-37" "build-tools;37.0.0" || true
+          set -euo pipefail
 
-      - name: Prepare debug keystore
+          # 1. Resolve preinstalled Android SDK path (no third-party setup-android action needed)
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            mkdir -p "$SDK_ROOT"
+          fi
+          echo "Using Android SDK root: $SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          printf 'sdk.dir=%s\n' "$SDK_ROOT" > local.properties
+
+          # 2. Locate sdkmanager, or download command-line tools as fallback
+          SDKMANAGER=""
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
+            FOUND="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+            if [ -n "$FOUND" ]; then
+              chmod +x "$FOUND" || true
+              SDKMANAGER="$FOUND"
+            elif command -v sdkmanager >/dev/null 2>&1; then
+              SDKMANAGER="$(command -v sdkmanager)"
+            fi
+          fi
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found; downloading Android command-line tools..."
+            TMP_ZIP="/tmp/cmdline-tools.zip"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$TMP_ZIP"
+            rm -rf /tmp/cmdline-tools-extract "$SDK_ROOT/cmdline-tools/latest"
+            mkdir -p /tmp/cmdline-tools-extract "$SDK_ROOT/cmdline-tools"
+            unzip -q "$TMP_ZIP" -d /tmp/cmdline-tools-extract
+            mv /tmp/cmdline-tools-extract/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf "$TMP_ZIP" /tmp/cmdline-tools-extract
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            chmod +x "$SDKMANAGER"
+          fi
+
+          echo "Using sdkmanager: $SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          if [ -d "$SDK_ROOT/platform-tools" ]; then
+            echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          fi
+
+          # 3. Accept all Android SDK licenses safely (avoid pipefail on yes | ...)
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+
+          # 4. Install platform-tools + API 37 (and fallback API 36) platforms/build-tools
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" || true
+
+          PACKAGES_TO_INSTALL=()
+          for CHANNEL in 0 1 2 3; do
+            LIST_OUT="$("$SDKMANAGER" --sdk_root="$SDK_ROOT" --list --channel="$CHANNEL" 2>/dev/null || true)"
+            PLATFORM_37="$(printf '%s\n' "$LIST_OUT" | grep -oE 'platforms;android-37(\.[0-9]+)?' | head -n 1 || true)"
+            BUILD_TOOLS_37="$(printf '%s\n' "$LIST_OUT" | grep -oE 'build-tools;37\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)"
+            if [ -n "$PLATFORM_37" ]; then
+              PACKAGES_TO_INSTALL+=("$PLATFORM_37")
+            fi
+            if [ -n "$BUILD_TOOLS_37" ]; then
+              PACKAGES_TO_INSTALL+=("$BUILD_TOOLS_37")
+            fi
+            if [ -n "$PLATFORM_37" ] && [ -n "$BUILD_TOOLS_37" ]; then
+              break
+            fi
+          done
+
+          if [ "${#PACKAGES_TO_INSTALL[@]}" -gt 0 ]; then
+            # Deduplicate before installing
+            mapfile -t UNIQUE_PKGS < <(printf '%s\n' "${PACKAGES_TO_INSTALL[@]}" | sort -u)
+            echo "Installing detected API 37 packages: ${UNIQUE_PKGS[*]}"
+            for PKG in "${UNIQUE_PKGS[@]}"; do
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 --install "$PKG" \
+                || "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "$PKG" \
+                || true
+            done
+          else
+            echo "Trying standard API 37 package IDs directly..."
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37" || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-37.0" || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "build-tools;37.0.0" || true
+          fi
+
+          # Ensure API 36 baseline is present as well
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36" "build-tools;36.0.0" || true
+
+          # Re-accept any newly downloaded package licenses
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+
+          echo "Installed platforms:"
+          ls -la "$SDK_ROOT/platforms" || true
+          echo "Installed build-tools:"
+          ls -la "$SDK_ROOT/build-tools" || true
+
+      - name: Prepare environment file and debug keystore
+        shell: bash
         run: |
-          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
+          set -euo pipefail
+
+          # Ensure Secrets Gradle Plugin always has a readable properties file
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+
+          # Decode and validate debug.keystore; regenerate cleanly if missing/corrupt
+          if [ -s debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          fi
+
+          if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            echo "Generating fresh debug.keystore..."
+            rm -f debug.keystore
+            keytool -genkeypair -noprompt \
               -keystore debug.keystore \
               -storepass android \
               -alias androiddebugkey \
@@ -44,8 +153,9 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Ensure Gradle wrapper is executable
-        run: |
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null
+          echo "debug.keystore ready."
+
           if [ -f gradlew ]; then
             chmod +x gradlew
           fi
@@ -56,7 +166,17 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle :app:assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            -Dorg.gradle.configuration-cache=false \
+            -Pandroid.builder.sdkDownload=true
+
+          echo "Generated APK files:"
+          ls -lh app/build/outputs/apk/debug/*.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -64,3 +184,5 @@ jobs:
           name: Real-Cricket-3D-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
+          overwrite: true
