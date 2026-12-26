@@ -1,0 +1,6 @@
+{
+  "name": "REAL CRICKET 3D",
+  "description": "Offline cricket simulation with 3D-perspective stadium gameplay, Quick Match, Tournament, Career, Practice modes, and English/Hindi commentary.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
