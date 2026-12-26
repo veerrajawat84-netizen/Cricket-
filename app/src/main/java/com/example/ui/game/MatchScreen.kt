@@ -51,7 +51,7 @@ fun MatchScreen(
             .fillMaxSize()
             .background(TurfDeep)
     ) {
-        // 0. FULL-SCREEN 4K PHOTOREALISTIC BROADCAST STADIUM + REAL GRASS + REAL CLAY PITCH
+        // 0. FULL-SCREEN LIVE PARALLAX STYLIZED 3D STADIUM
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -62,47 +62,6 @@ fun MatchScreen(
                     translationY = camTransY
                 }
         ) {
-            if (p.cameraAngle != CameraAngle.HIGH_DRONE) {
-                StadiumBackdropImage(
-                    drawableRes = com.example.R.drawable.img_broadcast_pitch,
-                    contentDescription = stadium.nameEn,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        when (p.cameraAngle) {
-                            CameraAngle.BEHIND_BATTER -> {
-                                scaleX = 1.12f
-                                scaleY = 1.12f
-                                translationY = 18f
-                            }
-                            CameraAngle.BOWLER_RUNUP -> {
-                                scaleX = 1.06f
-                                scaleY = 1.06f
-                                alpha = 0.78f
-                            }
-                            else -> Unit
-                        }
-                    }
-                )
-            }
-
-            // Dynamic Day / Sunset color grading layer
-            when {
-                matchState.config.timeOfDay == TimeOfDay.DAY -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0xFFFFF5D6).copy(alpha = 0.14f))
-                    )
-                }
-                stadium.id == "harbor_colosseum" -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0xFFFF8A4C).copy(alpha = 0.12f))
-                    )
-                }
-            }
-
-            // 1. Live Transparent-Turf 3D Actors, Ball, Stumps & VFX Canvas aligned 1:1 to photo creases!
             StadiumCanvas(
                 matchState = matchState,
                 stadium = stadium,
@@ -200,19 +159,59 @@ fun MatchScreen(
                     }
                 }
 
+                val lastEvent = matchState.activeInnings.allEvents.lastOrNull()
+                val shotLabel = if (p.ballHitBat || p.bannerTextEn.isNotBlank()) {
+                    p.batsmanShot.name.replace("_", " ")
+                } else ""
                 EventBannerOverlay(
                     text = if (isHindi) p.bannerTextHi else p.bannerTextEn,
                     color = p.bannerColor,
                     alpha = p.bannerAlpha,
+                    distanceMeters = p.lastShotDistanceMeters,
+                    shotLabel = shotLabel,
                     timingRating = p.lastTiming
                 )
+
+                // Compact live commentary strip matching the video's bottom ribbon
+                if (p.bannerAlpha > 0.25f && lastEvent != null && p.bannerTextEn.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = ArcadeNavy.copy(alpha = 0.90f),
+                        border = BorderStroke(1.5.dp, ArcadeBorder),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = String.format(Locale.US, "%.0f KM/H • %s", p.deliverySpeedKph, p.predictedLengthLabel),
+                                fontFamily = JetBrainsMono,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                color = ArcadeLime
+                            )
+                            val commText = if (isHindi) lastEvent.commentaryHi else lastEvent.commentaryEn
+                            if (commText.isNotBlank()) {
+                                Text(
+                                    text = commText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PureWhite,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (matchState.physics.catchPromptActive) {
                     Surface(
                         onClick = { viewModel.triggerCatchTap() },
                         shape = CircleShape,
-                        color = StadiumGold,
-                        border = BorderStroke(4.dp, PureWhite),
+                        color = ArcadeLime,
+                        border = BorderStroke(4.dp, ArcadeInk),
                         shadowElevation = 12.dp,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -226,7 +225,7 @@ fun MatchScreen(
                                 fontFamily = BarlowCondensed,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 24.sp,
-                                color = TurfDeep
+                                color = ArcadeInk
                             )
                         }
                     }
@@ -241,9 +240,8 @@ fun MatchScreen(
                         strings = strings,
                         isHindi = isHindi,
                         onSelectShot = { viewModel.selectShot(it) },
-                        onAimChange = { viewModel.adjustAim(it) },
+                        onDirectionalShot = { shot, aim -> viewModel.triggerDirectionalShot(shot, aim) },
                         onFootwork = { viewModel.setFootwork(it) },
-                        onSwing = { viewModel.triggerSwing() },
                         onRun = { viewModel.triggerRunCall() }
                     )
                 } else {
@@ -307,10 +305,15 @@ fun MatchScreen(
             )
         }
 
-        // 5. PAUSE OVERLAY
+        // 5. PAUSE OVERLAY (Matches video's crisp bold red/lime/cream PAUSED card!)
         if (matchState.isPaused) {
+            val inn = matchState.activeInnings
+            val batTeam = GameCatalog.teamById(inn.battingTeamId)
             PauseOverlay(
                 strings = strings,
+                scoreLine = "${batTeam.code} ${inn.runs}/${inn.wickets} • ${inn.oversText} OV",
+                soundEnabled = settings.sfxEnabled,
+                onToggleSound = { viewModel.updateSettings { it.copy(sfxEnabled = !it.sfxEnabled) } },
                 onResume = { viewModel.togglePause() },
                 onScorecard = {
                     viewModel.togglePause()
@@ -481,31 +484,141 @@ private fun InningsBreakOverlay(
 @Composable
 private fun PauseOverlay(
     strings: AppStrings,
+    scoreLine: String,
+    soundEnabled: Boolean,
+    onToggleSound: () -> Unit,
     onResume: () -> Unit,
     onScorecard: () -> Unit,
     onRestart: () -> Unit,
     onExit: () -> Unit
 ) {
     Box(
-        modifier = Modifier.fillMaxSize().background(TurfDeep.copy(alpha = 0.80f)),
+        modifier = Modifier.fillMaxSize().background(ArcadeInk.copy(alpha = 0.78f)),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = TurfMid,
-            border = BorderStroke(1.5.dp, TurfBorder),
-            modifier = Modifier.widthIn(min = 280.dp, max = 380.dp).padding(16.dp)
+            shape = RoundedCornerShape(14.dp),
+            color = ArcadeNavy,
+            border = BorderStroke(3.dp, ArcadeInk),
+            shadowElevation = 16.dp,
+            modifier = Modifier.widthIn(min = 290.dp, max = 380.dp).padding(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(strings.pause.uppercase(), style = MaterialTheme.typography.displayMedium, color = StadiumGold)
-                BroadcastButton(strings.resume, onClick = onResume, isPrimary = true, modifier = Modifier.fillMaxWidth(), tag = "pause_resume_btn")
-                BroadcastButton(strings.scorecard, onClick = onScorecard, isPrimary = false, modifier = Modifier.fillMaxWidth(), tag = "pause_scorecard_btn")
-                BroadcastButton(strings.restart, onClick = onRestart, isPrimary = false, modifier = Modifier.fillMaxWidth(), tag = "pause_restart_btn")
-                BroadcastButton(strings.exitMenu, onClick = onExit, isPrimary = false, modifier = Modifier.fillMaxWidth(), tag = "pause_exit_btn")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Iconic Red PAUSED header band matching video
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ArcadeCoral)
+                        .padding(vertical = 12.dp, horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = strings.pause.uppercase(),
+                        fontFamily = BarlowCondensed,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 36.sp,
+                        letterSpacing = 1.5.sp,
+                        color = PureWhite
+                    )
+                    Text(
+                        text = scoreLine,
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = PureWhite.copy(alpha = 0.90f)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Bold Electric-Lime RESUME button
+                    Surface(
+                        onClick = onResume,
+                        shape = RoundedCornerShape(10.dp),
+                        color = ArcadeLime,
+                        border = BorderStroke(2.5.dp, ArcadeInk),
+                        modifier = Modifier.fillMaxWidth().height(54.dp).testTag("pause_resume_btn")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "► ${strings.resume.uppercase()}",
+                                fontFamily = BarlowCondensed,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 22.sp,
+                                color = ArcadeInk
+                            )
+                        }
+                    }
+
+                    // Crisp Cream Secondary Buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = onScorecard,
+                            shape = RoundedCornerShape(8.dp),
+                            color = PureWhite,
+                            border = BorderStroke(2.dp, ArcadeInk),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("pause_scorecard_btn")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(strings.scorecard.uppercase(), fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 15.sp, color = ArcadeInk)
+                            }
+                        }
+                        Surface(
+                            onClick = onRestart,
+                            shape = RoundedCornerShape(8.dp),
+                            color = PureWhite,
+                            border = BorderStroke(2.dp, ArcadeInk),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("pause_restart_btn")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(strings.restart.uppercase(), fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 15.sp, color = ArcadeInk)
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = onExit,
+                        shape = RoundedCornerShape(8.dp),
+                        color = ArcadeNavyElevated,
+                        border = BorderStroke(2.dp, ArcadeBorder),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pause_exit_btn")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(strings.exitMenu.uppercase(), fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 16.sp, color = PureWhite)
+                        }
+                    }
+
+                    // Sound Toggle Row matching video footer
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = strings.sfxLabel.uppercase(),
+                            fontFamily = BarlowCondensed,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MistText
+                        )
+                        Switch(
+                            checked = soundEnabled,
+                            onCheckedChange = { onToggleSound() },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = ArcadeInk,
+                                checkedTrackColor = ArcadeLime,
+                                uncheckedThumbColor = PureWhite,
+                                uncheckedTrackColor = ArcadeBorder
+                            )
+                        )
+                    }
+                }
             }
         }
     }

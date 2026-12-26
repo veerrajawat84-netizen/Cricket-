@@ -181,12 +181,102 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
                     currentTier = tier,
                     activeTier = tier,
                     teamId = nextTeamId,
+                    age = maxOf(cur.age, tier.minAge),
+                    activeContractTitle = tier.contractTitle,
+                    contractSalaryCr = maxOf(cur.contractSalaryCr, tier.annualSalaryCr),
                     xpPoints = cur.xpPoints + 2,
-                    coins = cur.coins + tier.matchRewardCoins
+                    coins = cur.coins + tier.matchRewardCoins,
+                    totalEarningsCoins = cur.totalEarningsCoins + tier.matchRewardCoins
                 )
             }
         }
         return cur
+    }
+
+    private fun sponsorBonusPerMatch(c: CareerProfile): Int =
+        GameCatalog.sponsorCatalog.filter { it.id in c.signedSponsorIds }.sumOf { it.perMatchBonusCoins }
+
+    fun createOwnCareer(
+        name: String,
+        jersey: Int,
+        battingHand: String,
+        role: PlayerRole,
+        bowlerStyle: BowlerStyle,
+        skinIndex: Int,
+        homeTeamId: String,
+        myPlayerOnly: Boolean
+    ) {
+        audio.playCrowdRoar(big = false)
+        val fresh = CareerProfile(
+            playerName = name.ifBlank { "Rookie Star" },
+            jerseyNumber = jersey.coerceIn(1, 99),
+            battingHand = battingHand,
+            role = role,
+            bowlerStyle = bowlerStyle,
+            skinToneIndex = skinIndex,
+            teamId = homeTeamId,
+            age = 13,
+            currentTier = CareerTier.CLUB_CRICKET,
+            activeTier = CareerTier.CLUB_CRICKET,
+            activeContractTitle = CareerTier.CLUB_CRICKET.contractTitle,
+            contractSalaryCr = CareerTier.CLUB_CRICKET.annualSalaryCr,
+            isMyPlayerOnly = myPlayerOnly,
+            coins = 150
+        )
+        _career.value = fresh
+        val domTeams = GameCatalog.teamsForTier(CareerTier.CLUB_CRICKET)
+        _matchConfig.update {
+            it.copy(
+                playerTeamId = homeTeamId,
+                opponentTeamId = domTeams.firstOrNull { t -> t.id != homeTeamId }?.id ?: domTeams.last().id,
+                overs = CareerTier.CLUB_CRICKET.defaultOvers
+            )
+        }
+        viewModelScope.launch { storage.saveCareer(fresh) }
+        _screenStack.update {
+            val base = it.filterNot { s -> s == AppScreen.CreateCareer }
+            if (base.lastOrNull() == AppScreen.Career) base else base + AppScreen.Career
+        }
+    }
+
+    fun toggleMyPlayerOnly() {
+        audio.playClick()
+        val updated = _career.value.copy(isMyPlayerOnly = !_career.value.isMyPlayerOnly)
+        _career.value = updated
+        viewModelScope.launch { storage.saveCareer(updated) }
+    }
+
+    fun signSponsor(sponsorId: String) {
+        val c = _career.value
+        val deal = GameCatalog.sponsorCatalog.firstOrNull { it.id == sponsorId } ?: return
+        if (deal.id in c.signedSponsorIds) return
+        if (c.currentTier.order < deal.requiredTierOrder || c.totalRuns < deal.requiredRuns) return
+        audio.playCrowdRoar(big = false)
+        val updated = c.copy(
+            signedSponsorIds = c.signedSponsorIds + deal.id,
+            coins = c.coins + deal.signingBonusCoins,
+            totalEarningsCoins = c.totalEarningsCoins + deal.signingBonusCoins,
+            totalSalaryEarnedCr = c.totalSalaryEarnedCr + deal.annualValueCr * 0.25f
+        )
+        _career.value = updated
+        viewModelScope.launch { storage.saveCareer(updated) }
+    }
+
+    fun buyGear(gearId: String) {
+        val c = _career.value
+        val item = GameCatalog.gearCatalog.firstOrNull { it.id == gearId } ?: return
+        if (item.id in c.ownedGearIds || c.coins < item.costCoins) return
+        audio.playClick()
+        val updated = c.copy(
+            ownedGearIds = c.ownedGearIds + item.id,
+            coins = c.coins - item.costCoins,
+            skillPower = (c.skillPower + item.powerBoost).coerceAtMost(99),
+            skillTiming = (c.skillTiming + item.timingBoost).coerceAtMost(99),
+            skillSpeed = (c.skillSpeed + item.speedBoost).coerceAtMost(99),
+            skillAccuracy = (c.skillAccuracy + item.accuracyBoost).coerceAtMost(99)
+        )
+        _career.value = updated
+        viewModelScope.launch { storage.saveCareer(updated) }
     }
 
     fun selectCareerTier(tier: CareerTier) {
@@ -219,12 +309,12 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
         audio.playClick()
         val fresh = CareerProfile()
         _career.value = fresh
-        val domTeams = GameCatalog.teamsForTier(CareerTier.CLUB_U19)
+        val domTeams = GameCatalog.teamsForTier(CareerTier.CLUB_CRICKET)
         _matchConfig.update {
             it.copy(
                 playerTeamId = fresh.teamId,
                 opponentTeamId = domTeams.firstOrNull { t -> t.id != fresh.teamId }?.id ?: domTeams.last().id,
-                overs = CareerTier.CLUB_U19.defaultOvers
+                overs = CareerTier.CLUB_CRICKET.defaultOvers
             )
         }
         viewModelScope.launch { storage.saveCareer(fresh) }
@@ -236,8 +326,9 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
         val tierTeams = GameCatalog.teamsForTier(tier)
         val pTeamId = if (tierTeams.any { it.id == c.teamId }) c.teamId else tierTeams.first().id
         val oppId = tierTeams.filter { it.id != pTeamId }.randomOrNull()?.id ?: tierTeams.first().id
+        val mode = if (c.isMyPlayerOnly) MatchMode.MY_PLAYER_CAREER else MatchMode.QUICK_MATCH
         val cfg = _matchConfig.value.copy(
-            mode = MatchMode.QUICK_MATCH,
+            mode = mode,
             playerTeamId = pTeamId,
             opponentTeamId = oppId,
             overs = tier.defaultOvers,
@@ -280,6 +371,8 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
             summaryEn = if (won) "${tier.titleEn}: ${pTeam.nameEn} won (Sim)" else "${tier.titleEn}: ${oTeam.nameEn} won (Sim)",
             summaryHi = if (won) "${tier.titleHi}: ${pTeam.nameHi} जीता (सिम)" else "${tier.titleHi}: ${oTeam.nameHi} जीता (सिम)"
         )
+        val matchBonus = sponsorBonusPerMatch(c)
+        val baseCoinReward = if (won) tier.matchRewardCoins else (tier.matchRewardCoins / 2)
         val baseUpdated = c.copy(
             matchesPlayed = c.matchesPlayed + 1,
             matchesWon = c.matchesWon + if (won) 1 else 0,
@@ -288,7 +381,8 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
             highestScore = maxOf(c.highestScore, personalRuns),
             totalSixes = c.totalSixes + personalSixes,
             xpPoints = c.xpPoints + if (won) 2 else 1,
-            coins = c.coins + if (won) tier.matchRewardCoins else (tier.matchRewardCoins / 2),
+            coins = c.coins + baseCoinReward + matchBonus,
+            totalEarningsCoins = c.totalEarningsCoins + baseCoinReward + matchBonus,
             longestSixMeters = maxOf(c.longestSixMeters, if (personalSixes > 0) Random.nextInt(76, 108) else 0),
             formScores = (c.formScores + personalRuns).takeLast(5),
             seasonNumber = if ((c.matchesPlayed + 1) % 4 == 0) c.seasonNumber + 1 else c.seasonNumber,
@@ -776,6 +870,7 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
         val isPractice = config.mode == MatchMode.PRACTICE_BATTING ||
             config.mode == MatchMode.PRACTICE_BOWLING ||
             config.mode == MatchMode.PRACTICE_FIELDING
+        val isMyPlayer = config.mode == MatchMode.MY_PLAYER_CAREER
 
         val initialInnings = createInnings(
             battingTeamId = if (config.mode == MatchMode.PRACTICE_BOWLING || config.mode == MatchMode.PRACTICE_FIELDING) config.opponentTeamId else config.playerTeamId,
@@ -784,7 +879,7 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
         val initialField = CricketPhysics.buildFielders(FieldPreset.BALANCED)
         _matchState.value = MatchState(
             config = config,
-            phase = if (isPractice) MatchPhase.INNINGS_1 else MatchPhase.TOSS_CALL,
+            phase = if (isPractice || isMyPlayer) MatchPhase.INNINGS_1 else MatchPhase.TOSS_CALL,
             playerBatsFirst = config.mode != MatchMode.PRACTICE_BOWLING && config.mode != MatchMode.PRACTICE_FIELDING,
             innings1 = initialInnings,
             innings2 = null,
@@ -796,7 +891,7 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
             val base = it.filterNot { s -> s == AppScreen.MatchPlay || s == AppScreen.MatchResult }
             base + AppScreen.MatchPlay
         }
-        if (isPractice) {
+        if (isPractice || isMyPlayer) {
             prepareNextBall(autoStartAiBowl = config.mode != MatchMode.PRACTICE_BOWLING)
         }
         startSimLoop()
@@ -978,6 +1073,44 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
         } else if (p.phase == BallPhase.PRE_DELIVERY) {
             // Let eager player tap start the delivery quickly
             startRunUp(isAiBowler = true)
+        }
+    }
+
+    fun triggerDirectionalShot(shot: ShotType, aimDeg: Float) {
+        val st = _matchState.value
+        if (st.isPaused || !st.isPlayerBatting) return
+        val p = st.physics
+        if (p.phase == BallPhase.BALL_BOWLED && !p.ballHitBat && !p.swingRequested) {
+            _matchState.update {
+                it.copy(
+                    physics = it.physics.copy(
+                        selectedShot = shot,
+                        battingAimDeg = aimDeg.coerceIn(-65f, 65f),
+                        swingRequested = true,
+                        batsmanShot = shot,
+                        batsmanSwingProgress = 0.08f
+                    )
+                )
+            }
+        } else if (p.phase == BallPhase.PRE_DELIVERY) {
+            _matchState.update {
+                it.copy(
+                    physics = it.physics.copy(
+                        selectedShot = shot,
+                        battingAimDeg = aimDeg.coerceIn(-65f, 65f)
+                    )
+                )
+            }
+            startRunUp(isAiBowler = true)
+        } else {
+            _matchState.update {
+                it.copy(
+                    physics = it.physics.copy(
+                        selectedShot = shot,
+                        battingAimDeg = aimDeg.coerceIn(-65f, 65f)
+                    )
+                )
+            }
         }
     }
 
@@ -1993,10 +2126,21 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
         val targetReached = st.currentInningsNumber == 2 && inn.runs > st.innings1.runs
 
         if (st.currentInningsNumber == 1 && (allOut || oversDone)) {
-            _matchState.update { it.copy(phase = MatchPhase.INNINGS_BREAK) }
-            audio.speak("Innings complete. Target is ${inn.runs + 1} runs.", "पारी समाप्त। लक्ष्य ${inn.runs + 1} रन है।")
+            if (st.config.mode == MatchMode.MY_PLAYER_CAREER) {
+                autoFinishMyPlayerMatch(inn)
+            } else {
+                _matchState.update { it.copy(phase = MatchPhase.INNINGS_BREAK) }
+                audio.speak("Innings complete. Target is ${inn.runs + 1} runs.", "पारी समाप्त। लक्ष्य ${inn.runs + 1} रन है।")
+            }
         } else if (st.currentInningsNumber == 2 && (allOut || oversDone || targetReached)) {
             completeMatch()
+        } else if (st.config.mode == MatchMode.MY_PLAYER_CAREER && st.isPlayerBatting) {
+            val myPlayerOut = inn.battingStats["${st.config.playerTeamId}_p0"]?.isOut == true
+            if (myPlayerOut) {
+                autoFinishMyPlayerMatch(inn)
+            } else {
+                prepareNextBall(autoStartAiBowl = true)
+            }
         } else {
             // Adaptive AI tweaks slightly based on run rate
             if (_settings.value.adaptiveAi) {
@@ -2006,6 +2150,36 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
             }
             prepareNextBall(autoStartAiBowl = st.isPlayerBatting)
         }
+    }
+
+    private fun autoFinishMyPlayerMatch(currentInn1: InningsState) {
+        val st = _matchState.value
+        val maxBalls = st.config.overs * 6
+        val remBalls = (maxBalls - currentInn1.legalBalls).coerceAtLeast(0)
+        val simExtraRuns = if (remBalls > 0 && currentInn1.wickets < 10) {
+            ((remBalls / 6f) * Random.nextDouble(6.5, 10.5)).toInt()
+        } else 0
+        val finalInn1 = currentInn1.copy(
+            runs = currentInn1.runs + simExtraRuns,
+            legalBalls = maxBalls,
+            wickets = minOf(10, currentInn1.wickets + if (remBalls > 6) Random.nextInt(1, 4) else 0)
+        )
+        val oppInnBase = createInnings(st.config.opponentTeamId, st.config.playerTeamId)
+        val oppTeam = GameCatalog.teamById(st.config.opponentTeamId)
+        val oppTargetRuns = ((oppTeam.overallRating * 0.135f * st.config.overs) + Random.nextInt(-10, 14)).toInt().coerceAtLeast(8)
+        val oppFinal = oppInnBase.copy(
+            runs = oppTargetRuns,
+            wickets = Random.nextInt(2, 9),
+            legalBalls = maxBalls
+        )
+        _matchState.update {
+            it.copy(
+                innings1 = finalInn1,
+                innings2 = oppFinal,
+                currentInningsNumber = 2
+            )
+        }
+        completeMatch()
     }
 
     private fun completeMatch() {
@@ -2080,19 +2254,26 @@ class MatchViewModel(application: Application) : AndroidViewModel(application) {
         if (newWkts >= 5 && "wicket_taker" !in newAch) { newAch.add("wicket_taker"); xpGain += 3 }
 
         val matchLongestSix = pInn.allEvents.filter { it.runsOffBat == 6 }.maxOfOrNull { it.distanceMeters.toInt() } ?: 0
-        val playerTopRuns = pInn.battingStats.values.maxOfOrNull { it.runs } ?: 0
+        val playerTopRuns = if (st.config.mode == MatchMode.MY_PLAYER_CAREER) {
+            pInn.battingStats["${st.config.playerTeamId}_p0"]?.runs ?: 0
+        } else {
+            pInn.battingStats.values.maxOfOrNull { it.runs } ?: 0
+        }
         val reward = c.activeTier.matchRewardCoins
+        val sponsorBonus = sponsorBonusPerMatch(c)
+        val totalCoinGain = (if (playerWon) reward else (reward / 2)) + sponsorBonus
         val baseUpdated = c.copy(
             matchesPlayed = c.matchesPlayed + 1,
             matchesWon = c.matchesWon + if (playerWon) 1 else 0,
-            totalRuns = newRuns,
+            totalRuns = if (st.config.mode == MatchMode.MY_PLAYER_CAREER) c.totalRuns + playerTopRuns else newRuns,
             totalWickets = newWkts,
             highestScore = maxOf(c.highestScore, playerTopRuns),
             totalSixes = newSixes,
             totalFours = c.totalFours + matchFours,
             xpPoints = c.xpPoints + xpGain,
             unlockedAchievements = newAch,
-            coins = c.coins + if (playerWon) reward else (reward / 2),
+            coins = c.coins + totalCoinGain,
+            totalEarningsCoins = c.totalEarningsCoins + totalCoinGain,
             longestSixMeters = maxOf(c.longestSixMeters, matchLongestSix),
             formScores = (c.formScores + playerTopRuns).takeLast(5),
             seasonNumber = if ((c.matchesPlayed + 1) % 4 == 0) c.seasonNumber + 1 else c.seasonNumber,

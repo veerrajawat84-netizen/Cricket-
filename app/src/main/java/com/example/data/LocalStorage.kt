@@ -60,6 +60,14 @@ class LocalStorage(private val context: Context) {
             val formList = buildList {
                 for (i in 0 until formArr.length()) add(formArr.getInt(i))
             }
+            val spArr = o.optJSONArray("sponsors") ?: JSONArray()
+            val spSet = buildSet {
+                for (i in 0 until spArr.length()) add(spArr.getString(i))
+            }
+            val gearArr = o.optJSONArray("gear") ?: JSONArray()
+            val gearSet = buildSet {
+                for (i in 0 until gearArr.length()) add(gearArr.getString(i))
+            }
             CareerProfile(
                 playerName = o.optString("name", "Rookie Star"),
                 jerseyNumber = o.optInt("jersey", 18),
@@ -86,13 +94,19 @@ class LocalStorage(private val context: Context) {
                 seasonNumber = o.optInt("season", 1),
                 pressAnsweredCount = o.optInt("press", 0),
                 formScores = formList,
-                currentTier = CareerTier.entries.getOrElse(o.optInt("tier", 0)) { CareerTier.CLUB_U19 },
-                activeTier = CareerTier.entries.getOrElse(o.optInt("atier", 0)) { CareerTier.CLUB_U19 },
-                age = o.optInt("age", 19),
-                contractSalaryCr = o.optDouble("csal", 0.0).toFloat(),
+                currentTier = CareerTier.entries.getOrElse(o.optInt("tier", 0)) { CareerTier.CLUB_CRICKET },
+                activeTier = CareerTier.entries.getOrElse(o.optInt("atier", 0)) { CareerTier.CLUB_CRICKET },
+                age = o.optInt("age", 13),
+                contractSalaryCr = o.optDouble("csal", 0.02).toFloat(),
                 totalSalaryEarnedCr = o.optDouble("tsal", 0.0).toFloat(),
                 contractTeamId = o.optString("cteam").takeIf { it.isNotEmpty() },
-                isRetired = o.optBoolean("retired", false)
+                isRetired = o.optBoolean("retired", false),
+                isMyPlayerOnly = o.optBoolean("myplayer", true),
+                battingHand = o.optString("bhand", "RIGHT"),
+                activeContractTitle = o.optString("ctitle", "Club Kit Stipend"),
+                signedSponsorIds = spSet,
+                ownedGearIds = gearSet,
+                totalEarningsCoins = o.optInt("tearn", 0)
             )
         }.getOrDefault(CareerProfile())
     }
@@ -102,6 +116,10 @@ class LocalStorage(private val context: Context) {
         c.unlockedAchievements.forEach { achArr.put(it) }
         val formArr = JSONArray()
         c.formScores.takeLast(5).forEach { formArr.put(it) }
+        val spArr = JSONArray()
+        c.signedSponsorIds.forEach { spArr.put(it) }
+        val gearArr = JSONArray()
+        c.ownedGearIds.forEach { gearArr.put(it) }
         val o = JSONObject().apply {
             put("name", c.playerName)
             put("jersey", c.jerseyNumber)
@@ -135,6 +153,12 @@ class LocalStorage(private val context: Context) {
             put("tsal", c.totalSalaryEarnedCr.toDouble())
             put("cteam", c.contractTeamId ?: "")
             put("retired", c.isRetired)
+            put("myplayer", c.isMyPlayerOnly)
+            put("bhand", c.battingHand)
+            put("ctitle", c.activeContractTitle)
+            put("sponsors", spArr)
+            put("gear", gearArr)
+            put("tearn", c.totalEarningsCoins)
         }
         context.cricketDataStore.edit { it[keyCareer] = o.toString() }
     }

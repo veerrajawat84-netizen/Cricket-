@@ -88,6 +88,7 @@ fun RealCricketApp(viewModel: MatchViewModel) {
                 onQuickMatch = { viewModel.navigateTo(AppScreen.MatchSetup(false)) },
                 onTournament = { viewModel.navigateTo(AppScreen.Tournament) },
                 onCareer = { viewModel.navigateTo(AppScreen.Career) },
+                onCreateCareer = { viewModel.navigateTo(AppScreen.CreateCareer) },
                 onPractice = { viewModel.navigateTo(AppScreen.Practice) },
                 onTeams = { viewModel.navigateTo(AppScreen.TeamDirectory) },
                 onProfile = { viewModel.navigateTo(AppScreen.Profile) },
@@ -139,6 +140,10 @@ fun RealCricketApp(viewModel: MatchViewModel) {
                 onSelectTier = { tier -> viewModel.selectCareerTier(tier) },
                 onSelectCareerTeam = { teamId -> viewModel.selectCareerTeam(teamId) },
                 onResetCareerToZero = { viewModel.resetCareerToZero() },
+                onOpenCreateCareer = { viewModel.navigateTo(AppScreen.CreateCareer) },
+                onToggleMyPlayerOnly = { viewModel.toggleMyPlayerOnly() },
+                onSignSponsor = { id -> viewModel.signSponsor(id) },
+                onBuyGear = { id -> viewModel.buyGear(id) },
                 onOpenAuction = { viewModel.openAuction() },
                 onFanCheer = { viewModel.playFanCheer() },
                 onRetire = { viewModel.retirePlayer() },
@@ -146,6 +151,14 @@ fun RealCricketApp(viewModel: MatchViewModel) {
                 onOpenTournament = { viewModel.navigateTo(AppScreen.Tournament) },
                 onOpenTeams = { viewModel.navigateTo(AppScreen.TeamDirectory) },
                 onOpenRecords = { viewModel.navigateTo(AppScreen.Profile) },
+                onBack = { viewModel.popBack() }
+            )
+
+            AppScreen.CreateCareer -> CreateCareerScreen(
+                isHindi = isHindi,
+                onCreateCareer = { name, jersey, hand, role, style, skin, teamId, myOnly ->
+                    viewModel.createOwnCareer(name, jersey, hand, role, style, skin, teamId, myOnly)
+                },
                 onBack = { viewModel.popBack() }
             )
 

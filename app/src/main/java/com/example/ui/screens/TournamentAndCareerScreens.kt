@@ -216,6 +216,10 @@ fun CareerScreen(
     onSelectTier: (CareerTier) -> Unit = {},
     onSelectCareerTeam: (String) -> Unit = {},
     onResetCareerToZero: () -> Unit = {},
+    onOpenCreateCareer: () -> Unit = {},
+    onToggleMyPlayerOnly: () -> Unit = {},
+    onSignSponsor: (String) -> Unit = {},
+    onBuyGear: (String) -> Unit = {},
     onOpenAuction: () -> Unit = {},
     onFanCheer: () -> Unit = {},
     onRetire: () -> Unit = {},
@@ -236,6 +240,7 @@ fun CareerScreen(
     var showRecap by remember { mutableStateOf(false) }
     var showPress by remember { mutableStateOf(false) }
     var showSkillsModal by remember { mutableStateOf(false) }
+    var showDealsModal by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showFarewell by remember { mutableStateOf(false) }
     var lastSimToast by remember { mutableStateOf<String?>(null) }
@@ -254,19 +259,49 @@ fun CareerScreen(
                 title = "CAREER HUB",
                 onBack = onBack,
                 trailing = {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = ArcadeInk,
-                        border = BorderStroke(2.dp, ArcadeLime)
-                    ) {
-                        Text(
-                            "S${career.seasonNumber} • ${career.coins} ◉",
-                            fontFamily = BarlowCondensed,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 14.sp,
-                            color = ArcadeLime,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            onClick = onToggleMyPlayerOnly,
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (career.isMyPlayerOnly) ArcadeLime else ArcadeNavyCard,
+                            border = BorderStroke(2.dp, ArcadeInk),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_my_player_btn")
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text(
+                                    if (career.isMyPlayerOnly) "MY PLAYER" else "FULL XI",
+                                    fontFamily = BarlowCondensed,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp,
+                                    color = if (career.isMyPlayerOnly) ArcadeInk else PureWhite
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = onOpenCreateCareer,
+                            shape = RoundedCornerShape(10.dp),
+                            color = ArcadeSky,
+                            border = BorderStroke(2.dp, ArcadeInk),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("hub_create_career_btn")
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text("NEW", fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 12.sp, color = ArcadeInk)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ArcadeInk,
+                            border = BorderStroke(2.dp, ArcadeLime)
+                        ) {
+                            Text(
+                                "S${career.seasonNumber} • ${career.coins} ◉",
+                                fontFamily = BarlowCondensed,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 14.sp,
+                                color = ArcadeLime,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             )
@@ -494,24 +529,24 @@ fun CareerScreen(
                 // 3. YOUR CAREER TACTILE GRID
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CareerTile(
+                        title = "DEALS",
+                        subtitle = "${career.signedSponsorIds.size} Sponsors",
+                        icon = Icons.Default.Paid,
+                        badge = "₹",
+                        accent = EmeraldLive,
+                        onClick = { showDealsModal = true },
+                        modifier = Modifier.weight(1f),
+                        tag = "hub_deals_btn"
+                    )
+                    CareerTile(
                         title = "SKILLS",
-                        subtitle = "${career.xpPoints} pts to spend",
+                        subtitle = "${career.xpPoints} pts",
                         icon = Icons.Default.TrendingUp,
                         badge = if (career.xpPoints > 0) "${career.xpPoints}" else null,
                         accent = ArcadeLime,
                         onClick = { showSkillsModal = true },
                         modifier = Modifier.weight(1f),
                         tag = "hub_skills_btn"
-                    )
-                    CareerTile(
-                        title = "THE NETS",
-                        subtitle = "Train timing",
-                        icon = Icons.Default.FitnessCenter,
-                        badge = "NEW",
-                        accent = ArcadeSky,
-                        onClick = onOpenPractice,
-                        modifier = Modifier.weight(1f),
-                        tag = "hub_nets_btn"
                     )
                     CareerTile(
                         title = "AUCTION",
@@ -524,8 +559,18 @@ fun CareerScreen(
                         tag = "hub_auction_btn"
                     )
                     CareerTile(
+                        title = "NETS",
+                        subtitle = "Train",
+                        icon = Icons.Default.FitnessCenter,
+                        badge = null,
+                        accent = ArcadeSky,
+                        onClick = onOpenPractice,
+                        modifier = Modifier.weight(1f),
+                        tag = "hub_nets_btn"
+                    )
+                    CareerTile(
                         title = "CUP",
-                        subtitle = "8-Team Cup",
+                        subtitle = "8-Team",
                         icon = Icons.Default.EmojiEvents,
                         badge = null,
                         accent = ArcadeGold,
@@ -535,7 +580,7 @@ fun CareerScreen(
                     )
                     CareerTile(
                         title = "RECAP",
-                        subtitle = "Share card",
+                        subtitle = "Poster",
                         icon = Icons.Default.Badge,
                         badge = null,
                         accent = ArcadeCoral,
@@ -638,6 +683,25 @@ fun CareerScreen(
             CareerRecapPosterDialog(career = career, onDismiss = { showRecap = false })
         }
 
+        // Contracts, Sponsors & Gear Modal
+        if (showDealsModal) {
+            ContractsSponsorsDialog(
+                career = career,
+                isHindi = isHindi,
+                onSignSponsor = { id ->
+                    onSignSponsor(id)
+                    val deal = GameCatalog.sponsorCatalog.firstOrNull { it.id == id }
+                    if (deal != null) lastSimToast = "SIGNED: ${deal.brandName} (+${deal.signingBonusCoins}◉ bonus!)"
+                },
+                onBuyGear = { id ->
+                    onBuyGear(id)
+                    val gear = GameCatalog.gearCatalog.firstOrNull { it.id == id }
+                    if (gear != null) lastSimToast = "EQUIPPED: ${gear.nameEn} (Stats boosted!)"
+                },
+                onDismiss = { showDealsModal = false }
+            )
+        }
+
         // Press Question Modal
         if (showPress) {
             PressDilemmaDialog(
@@ -689,8 +753,8 @@ fun CareerScreen(
                             fontFamily = BarlowCondensed, fontWeight = FontWeight.Black, fontSize = 24.sp, color = ArcadeCoral
                         )
                         Text(
-                            if (isHindi) "आप स्टेट क्लब U-19 से 0 रन और 0 मैच के साथ फिर शुरू करेंगे।"
-                            else "Resets your runs, matches, and tier back to State Club U-19 (0 stats).",
+                            if (isHindi) "आप क्लब क्रिकेट (Age 13) से 0 रन और 0 मैच के साथ फिर शुरू करेंगे।"
+                            else "Resets your runs, matches, and tier back to Club Cricket (Age 13, 0 stats).",
                             style = MaterialTheme.typography.bodyMedium, color = ArcadeCream
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -700,7 +764,7 @@ fun CareerScreen(
                                 onClick = {
                                     onResetCareerToZero()
                                     showResetConfirm = false
-                                    lastSimToast = "Career reset to 0! Starting at State Club U-19."
+                                    lastSimToast = "Career reset to 0! Starting at Club Cricket (Age 13)."
                                 },
                                 isPrimary = true,
                                 modifier = Modifier.weight(1f),
@@ -720,7 +784,7 @@ fun CareerScreen(
                 onStartNewLegend = {
                     onResetCareerToZero()
                     showFarewell = false
-                    lastSimToast = "New Legend started at Age 19 (State Club U-19)!"
+                    lastSimToast = "New Legend started at Age 13 (Club Cricket)!"
                 },
                 onDismiss = { showFarewell = false }
             )

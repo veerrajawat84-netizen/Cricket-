@@ -46,6 +46,7 @@ fun MainMenuScreen(
     onQuickMatch: () -> Unit,
     onTournament: () -> Unit,
     onCareer: () -> Unit,
+    onCreateCareer: () -> Unit = {},
     onPractice: () -> Unit,
     onTeams: () -> Unit,
     onProfile: () -> Unit,
@@ -282,6 +283,32 @@ fun MainMenuScreen(
                             modifier = Modifier.weight(1f),
                             tag = "menu_play_btn"
                         )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Surface(
+                        onClick = onCreateCareer,
+                        shape = RoundedCornerShape(10.dp),
+                        color = ArcadeNavyCard.copy(alpha = 0.94f),
+                        border = BorderStroke(2.dp, ArcadeLime),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("menu_create_career_btn")
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.PersonAdd, contentDescription = null, tint = ArcadeLime, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (settings.language == AppLanguage.HINDI) "अपना करियर बनाएं (CLUB → INTL)" else "CREATE OWN CAREER (CLUB → INTL)",
+                                fontFamily = BarlowCondensed,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 15.sp,
+                                color = ArcadeLime,
+                                letterSpacing = 0.6.sp
+                            )
+                        }
                     }
                 }
 

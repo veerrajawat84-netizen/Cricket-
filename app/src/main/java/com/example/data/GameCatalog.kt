@@ -204,12 +204,32 @@ object GameCatalog {
         Achievement("champion", "Cup Champion", "कप चैंपियन", "Win a Knockout Tournament", "नॉकआउट टूर्नामेंट जीतें", 6)
     )
 
+    val sponsorCatalog: List<SponsorDeal> = listOf(
+        SponsorDeal("sp_bat", "WillowCraft Bats", "Bat Sticker", "बैट स्टिकर", 0, 0, 120, 20, 0.15f),
+        SponsorDeal("sp_shoe", "ApexStride Spikes", "Footwear", "स्पोर्ट्स शूज़", 1, 20, 180, 30, 0.35f),
+        SponsorDeal("sp_drink", "VoltHydrate", "Energy Drink", "एनर्जी ड्रिंक", 3, 95, 280, 45, 0.75f),
+        SponsorDeal("sp_apparel", "MetroWear Kits", "Apparel Brand", "जर्सी ब्रांड", 5, 210, 420, 65, 1.80f),
+        SponsorDeal("sp_watch", "ChronoX Pro", "Luxury Watch", "घड़ी ब्रांड", 7, 370, 650, 95, 4.50f),
+        SponsorDeal("sp_global", "StarPeak Global", "Global Icon", "ग्लोबल ब्रांड", 9, 600, 1100, 150, 10.00f)
+    )
+
+    val gearCatalog: List<GearItem> = listOf(
+        GearItem("gear_bat1", "Kashmir Willow", "कश्मीर विलो बैट", "BAT", 120, powerBoost = 3, timingBoost = 2),
+        GearItem("gear_bat2", "Pro English Willow", "प्रो इंग्लिश विलो", "BAT", 280, powerBoost = 6, timingBoost = 5),
+        GearItem("gear_helmet", "Titanium Grille Helmet", "टाइटेनियम हेलमेट", "SAFETY", 160, timingBoost = 4, accuracyBoost = 2),
+        GearItem("gear_spikes", "AeroGrip Spikes", "एयरोग्रिप स्पाइक्स", "SHOES", 190, speedBoost = 6, accuracyBoost = 2),
+        GearItem("gear_power", "Strength Coach", "फिटनेस कोच", "COACH", 240, powerBoost = 5, speedBoost = 4),
+        GearItem("gear_guru", "Master Timing Mentor", "टाइमिंग गुरु", "COACH", 320, timingBoost = 6, accuracyBoost = 5)
+    )
+
     fun teamsForTier(tier: CareerTier): List<Team> = when (tier) {
-        CareerTier.CLUB_U19,
-        CareerTier.RANJI_TROPHY,
-        CareerTier.DULEEP_TROPHY,
-        CareerTier.VIJAY_HAZARE,
-        CareerTier.SYED_MUSHTAQ_ALI -> domesticTeams
+        CareerTier.CLUB_CRICKET,
+        CareerTier.UNDER_14,
+        CareerTier.UNDER_15,
+        CareerTier.UNDER_19,
+        CareerTier.STATE_SENIOR,
+        CareerTier.RANJI_TROPHY -> domesticTeams
+        CareerTier.U19_IPL,
         CareerTier.PREMIER_T20_LEAGUE -> premierT20Teams
         CareerTier.INDIA_A,
         CareerTier.NATIONAL_TEAM -> teams

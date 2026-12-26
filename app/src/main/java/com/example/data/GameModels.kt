@@ -41,7 +41,7 @@ enum class DeliveryType(val speedKph: Float, val swingAmount: Float, val spinAmo
 
 enum class FieldPreset { ATTACKING, BALANCED, DEFENSIVE }
 
-enum class MatchMode { QUICK_MATCH, TOURNAMENT, PRACTICE_BATTING, PRACTICE_BOWLING, PRACTICE_FIELDING }
+enum class MatchMode { QUICK_MATCH, TOURNAMENT, MY_PLAYER_CAREER, PRACTICE_BATTING, PRACTICE_BOWLING, PRACTICE_FIELDING }
 
 enum class PlayerRole { BATSMAN, ALL_ROUNDER, BOWLER, WICKET_KEEPER }
 
@@ -87,16 +87,21 @@ enum class CareerTier(
     val requiredRuns: Int,
     val requiredMatches: Int,
     val defaultOvers: Int,
-    val matchRewardCoins: Int
+    val matchRewardCoins: Int,
+    val minAge: Int,
+    val contractTitle: String,
+    val annualSalaryCr: Float
 ) {
-    CLUB_U19(0, "State Club U-19", "स्टेट क्लब U-19", "T20", 0, 0, 2, 50),
-    RANJI_TROPHY(1, "First-Class Trophy", "फर्स्ट-क्लास ट्रॉफी", "RED-BALL", 35, 1, 5, 85),
-    DULEEP_TROPHY(2, "Zonal Cup", "ज़ोनल कप", "4-DAY", 85, 2, 5, 110),
-    VIJAY_HAZARE(3, "Domestic 50-Over", "डोमेस्टिक 50-ओवर", "LIST-A", 145, 3, 5, 130),
-    SYED_MUSHTAQ_ALI(4, "Domestic T20 Cup", "डोमेस्टिक T20 कप", "SMAT T20", 210, 4, 5, 160),
-    PREMIER_T20_LEAGUE(5, "Premier T20 League", "प्रीमियर T20 लीग", "FRANCHISE", 290, 5, 5, 240),
-    INDIA_A(6, "India A Tour", "इंडिया A टूर", "A-SERIES", 390, 7, 5, 280),
-    NATIONAL_TEAM(7, "National XI", "नेशनल XI", "INTL", 520, 9, 5, 350)
+    CLUB_CRICKET(0, "Club Cricket", "क्लब क्रिकेट", "CLUB T20", 0, 0, 2, 45, 13, "Club Kit Stipend", 0.02f),
+    UNDER_14(1, "Under-14", "अंडर-14", "U-14 CUP", 20, 1, 2, 65, 14, "District U-14 Retainer", 0.05f),
+    UNDER_15(2, "Under-15", "अंडर-15", "U-15 ZONE", 50, 2, 3, 85, 15, "Academy Scholarship", 0.10f),
+    UNDER_19(3, "Under-19", "अंडर-19", "U-19 STATE", 95, 3, 3, 115, 17, "Youth State Contract", 0.22f),
+    STATE_SENIOR(4, "State Trophy", "स्टेट ट्रॉफी", "STATE T20", 145, 4, 5, 150, 19, "Senior State Fee", 0.45f),
+    RANJI_TROPHY(5, "Ranji Trophy", "रणजी ट्रॉफी", "FIRST-CLASS", 210, 5, 5, 190, 20, "First-Class Central", 0.85f),
+    U19_IPL(6, "U-19 IPL", "U-19 IPL", "YOUTH T20", 280, 6, 5, 240, 21, "Emerging League Deal", 1.50f),
+    PREMIER_T20_LEAGUE(7, "IPL T20", "IPL T20", "FRANCHISE", 370, 8, 5, 320, 22, "Pro Franchise Contract", 5.00f),
+    INDIA_A(8, "India A", "इंडिया A", "A-SERIES", 480, 10, 5, 390, 24, "India A Tour Fee", 8.50f),
+    NATIONAL_TEAM(9, "International", "इंटरनेशनल", "INTL XI", 600, 12, 5, 500, 25, "Grade-A Central Deal", 15.00f)
 }
 
 data class Stadium(
@@ -174,17 +179,47 @@ data class CareerProfile(
     val seasonNumber: Int = 1,
     val pressAnsweredCount: Int = 0,
     val formScores: List<Int> = emptyList(),
-    val currentTier: CareerTier = CareerTier.CLUB_U19,
-    val activeTier: CareerTier = CareerTier.CLUB_U19,
-    val age: Int = 19,
-    val contractSalaryCr: Float = 0f,
+    val currentTier: CareerTier = CareerTier.CLUB_CRICKET,
+    val activeTier: CareerTier = CareerTier.CLUB_CRICKET,
+    val age: Int = 13,
+    val contractSalaryCr: Float = 0.02f,
     val totalSalaryEarnedCr: Float = 0f,
     val contractTeamId: String? = null,
-    val isRetired: Boolean = false
+    val isRetired: Boolean = false,
+    val isMyPlayerOnly: Boolean = true,
+    val battingHand: String = "RIGHT",
+    val activeContractTitle: String = "Club Kit Stipend",
+    val signedSponsorIds: Set<String> = emptySet(),
+    val ownedGearIds: Set<String> = emptySet(),
+    val totalEarningsCoins: Int = 0
 ) {
     val overallRating: Int
         get() = ((skillPower + skillTiming + skillSpeed + skillAccuracy) / 4).coerceIn(45, 99)
 }
+
+data class SponsorDeal(
+    val id: String,
+    val brandName: String,
+    val categoryEn: String,
+    val categoryHi: String,
+    val requiredTierOrder: Int,
+    val requiredRuns: Int,
+    val signingBonusCoins: Int,
+    val perMatchBonusCoins: Int,
+    val annualValueCr: Float
+)
+
+data class GearItem(
+    val id: String,
+    val nameEn: String,
+    val nameHi: String,
+    val categoryEn: String,
+    val costCoins: Int,
+    val powerBoost: Int = 0,
+    val timingBoost: Int = 0,
+    val speedBoost: Int = 0,
+    val accuracyBoost: Int = 0
+)
 
 data class Achievement(
     val id: String,
@@ -441,7 +476,7 @@ data class LivePhysicsState(
     val bounceMarkZ: Float = 5f,
     val bounceMarkAlpha: Float = 0f,
     val lastShotDistanceMeters: Float = 0f,
-    val cameraAngle: CameraAngle = CameraAngle.BROADCAST,
+    val cameraAngle: CameraAngle = CameraAngle.BEHIND_BATTER,
     val footwork: Footwork = Footwork.FRONT,
     val bowlingSide: BowlingSide = BowlingSide.OVER,
     val curveAmount: Float = 0f, // -1f (in-swing/off-spin) .. +1f (out-swing/leg-spin)
@@ -457,6 +492,7 @@ sealed interface AppScreen {
     data object TeamDirectory : AppScreen
     data object Tournament : AppScreen
     data object Career : AppScreen
+    data object CreateCareer : AppScreen
     data object Auction : AppScreen
     data object Practice : AppScreen
     data object Profile : AppScreen
